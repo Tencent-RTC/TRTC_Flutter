@@ -4,9 +4,9 @@ import 'package:api_example/utils/bidirectional_map.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:tencent_rtc_sdk/trtc_cloud.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_listener.dart';
-import 'package:tencent_rtc_sdk/tx_device_manager.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_listener.dart';
+import 'package:tencent_rtc_sdk/src/api/tx_device_manager.dart';
 
 class RemoteUserState {
   final String userId;

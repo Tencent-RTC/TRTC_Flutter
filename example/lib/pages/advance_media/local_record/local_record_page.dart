@@ -1,10 +1,9 @@
 import 'package:api_example/common/room_id_spec.dart';
 import 'package:api_example/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_video_view.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
 import 'local_record_state.dart';
 
 class LocalRecordPage extends StatefulWidget {
@@ -71,7 +70,12 @@ class _LocalRecordPageState extends State<LocalRecordPage> {
       default:
         msg = event;
     }
-    Fluttertoast.showToast(msg: msg);
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(msg),
+        duration: const Duration(seconds: 2),
+      ));
     _state.recordEvent.value = null;
   }
 

@@ -4,11 +4,11 @@ import 'dart:ui' as ui;
 import 'package:api_example/common/room_id_spec.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:tencent_rtc_sdk/bindings/trtc/trtc_cloud_native.dart';
+import 'package:tencent_rtc_sdk/src/bindings/trtc/trtc_cloud_native.dart';
 import 'package:tencent_rtc_sdk/trtc_cloud.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_listener.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_video_view.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_listener.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
 import '../../../debug/generate_test_user_sig.dart';
 
 class VideoMuteImageState extends ChangeNotifier {
@@ -78,55 +78,7 @@ class VideoMuteImageState extends ChangeNotifier {
   }
 
   Future<void> _setMuteImage(String filePath, int fps) async {
-    if (Platform.isIOS || Platform.isAndroid) {
-      _trtcCloud?.setVideoMuteImage(filePath, fps);
-    } else {
-      await _setMuteImageViaFFI(filePath, fps);
-    }
-  }
-
-  /// Decodes an image file to BGRA pixels and calls FFI setVideoMuteImage.
-  ///
-  /// The MethodChannel-based setVideoMuteImage doesn't work in FFI mode.
-  /// This reads the file, decodes with dart:ui, converts RGBA→BGRA, and
-  /// passes the raw pixel buffer to TRTCCloudNative.setVideoMuteImage.
-  Future<void> _setMuteImageViaFFI(String filePath, int fps) async {
-    try {
-      final file = File(filePath);
-      if (!await file.exists()) {
-        debugPrint('setVideoMuteImage: file not found: $filePath');
-        return;
-      }
-      final bytes = await file.readAsBytes();
-      final codec = await ui.instantiateImageCodec(bytes);
-      final frame = await codec.getNextFrame();
-      final image = frame.image;
-      final byteData =
-          await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-      if (byteData == null) return;
-
-      // Convert RGBA → BGRA
-      final rgba = byteData.buffer.asUint8List();
-      final bgra = Uint8List(rgba.length);
-      for (var i = 0; i < rgba.length; i += 4) {
-        bgra[i] = rgba[i + 2]; // B
-        bgra[i + 1] = rgba[i + 1]; // G
-        bgra[i + 2] = rgba[i]; // R
-        bgra[i + 3] = rgba[i + 3]; // A
-      }
-
-      final imageBuffer = TRTCImageBuffer(
-        buffer: bgra,
-        length: bgra.length,
-        width: image.width,
-        height: image.height,
-      );
-      TRTCCloudNative.instance.setVideoMuteImage(imageBuffer, fps);
-      debugPrint(
-          'setVideoMuteImage FFI success: ${image.width}x${image.height} fps=$fps');
-    } catch (e) {
-      debugPrint('setVideoMuteImage FFI error: $e');
-    }
+    _trtcCloud?.setVideoMuteImage(filePath, fps);
   }
 
   Future<void> selectPresetImage(String assetPath) async {

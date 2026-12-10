@@ -6,6 +6,7 @@ import 'package:api_example/pages/advance_media/screenshot/screenshot_prepare_pa
 import 'package:api_example/pages/advance_media/small_video_stream/small_video_stream_prepare_page.dart';
 import 'package:api_example/pages/advance_media/video_quality/video_quality_prepare_page.dart';
 import 'package:api_example/pages/advance_more/ai_transcriber/ai_transcriber_prepare_page.dart';
+import 'package:api_example/pages/advance_more/multi_instance/multi_instance_page.dart';
 import 'package:api_example/pages/advance_more/camera_device_test/camera_device_test_page.dart';
 import 'package:api_example/pages/advance_more/device_manager/device_manager_page.dart';
 import 'package:api_example/pages/advance_more/publish_media_stream/publish_media_stream_prepare_page.dart';
@@ -25,7 +26,7 @@ import 'package:api_example/pages/advance_more/audio_effect_manager/music_effect
 import 'package:api_example/pages/advance_more/audio_effect_manager/voice_effect/voice_effect_prepare_page.dart';
 import 'package:api_example/pages/advance_more/screen_share/screen_share_prepare_page.dart';
 import 'package:api_example/pages/advance_more/custom_audio_capture/custom_audio_capture_prepare_page.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
 
 class RouterInfo {
   Icon icon;
@@ -126,6 +127,12 @@ List<RouterInfo> advanceAvList = [
     titleBuilder: (l10n) => l10n.sceneScreenShare,
     descriptionBuilder: (l10n) => l10n.descScreenShare,
     page: const ScreenSharePreparePage(),
+  ),
+  RouterInfo(
+    icon: const Icon(Icons.layers),
+    titleBuilder: (l10n) => l10n.sceneMultiInstance,
+    descriptionBuilder: (l10n) => l10n.descMultiInstance,
+    page: const MultiInstancePage(),
   ),
 ];
 

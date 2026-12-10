@@ -563,5 +563,16 @@
   "audioRouteChangedMsg": "音频路由已切换: {route}",
   "@audioRouteChangedMsg": {"placeholders": {"route": {"type": "Object"}}},
   "playoutVolumeLabel": "本地播放音量",
-  "publishVolumeLabel": "远端发布音量"
+  "publishVolumeLabel": "远端发布音量",
+
+  "sceneMultiInstance": "多实例多房间",
+  "descMultiInstance": "主实例与子实例并发进房",
+  "multiInstanceTitle": "多实例多房间测试",
+  "mainRoom": "主房间",
+  "subRoom": "子房间",
+  "createMainInstance": "创建主实例",
+  "destroyMainInstance": "销毁主实例",
+  "createSubInstance": "创建子实例",
+  "destroySubInstance": "销毁子实例",
+  "videoLabel": "视频"
 }

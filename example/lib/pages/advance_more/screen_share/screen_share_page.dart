@@ -2,8 +2,8 @@ import 'package:api_example/common/room_id_spec.dart';
 import 'package:api_example/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_video_view.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
 import 'screen_share_state.dart';
 
 class _ResolutionOption {
@@ -306,7 +306,7 @@ class _ScreenSharePageState extends State<ScreenSharePage> {
             )
           else
             SizedBox(
-              height: 88,
+              height: 104,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: _state.shareSources.length,
@@ -326,13 +326,7 @@ class _ScreenSharePageState extends State<ScreenSharePage> {
                         color: Colors.grey.withOpacity(0.08),
                       ),
                       child: Column(children: [
-                        Icon(
-                          source.type == TRTCScreenCaptureSourceType.screen
-                              ? Icons.desktop_windows_outlined
-                              : Icons.window_outlined,
-                          size: 28,
-                          color: isSelected ? _accentColor : Colors.grey,
-                        ),
+                        _buildSourcePreview(source, isSelected),
                         const SizedBox(height: 4),
                         Text(
                           source.sourceName.isEmpty
@@ -352,6 +346,47 @@ class _ScreenSharePageState extends State<ScreenSharePage> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  // Thumbnail (SDK snapshot) with the window icon overlaid; falls back to a
+  // generic icon when the SDK returns no image for this source.
+  Widget _buildSourcePreview(TRTCScreenCaptureSourceInfo source, bool isSelected) {
+    final thumb = _state.thumbImageOf(source);
+    final icon = _state.iconImageOf(source);
+    if (thumb == null) {
+      return SizedBox(
+        width: 84,
+        height: 47,
+        child: icon != null
+            ? Center(child: RawImage(image: icon, width: 32, height: 32))
+            : Icon(
+                source.type == TRTCScreenCaptureSourceType.screen
+                    ? Icons.desktop_windows_outlined
+                    : Icons.window_outlined,
+                size: 28,
+                color: isSelected ? _accentColor : Colors.grey,
+              ),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: SizedBox(
+        width: 84,
+        height: 47,
+        child: Stack(fit: StackFit.expand, children: [
+          RawImage(image: thumb, fit: BoxFit.cover),
+          if (icon != null)
+            Positioned(
+              right: 3,
+              bottom: 3,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: RawImage(image: icon, width: 16, height: 16),
+              ),
+            ),
+        ]),
       ),
     );
   }

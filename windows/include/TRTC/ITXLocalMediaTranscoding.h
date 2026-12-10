@@ -69,6 +69,9 @@ enum LocalMediaTranscodingSourceType {
     /// 视频文件源。目前支持 Mp4 文件
     MediaSourceVideoFile = 6,
 
+    /// 自定义视频源。由您通过 sendCustomVideoFrame 推送视频帧，目前仅支持 BGRA32 格式的内存数据。
+    MediaSourceCustomVideo = 7,
+
 };
 
 /**
@@ -109,6 +112,10 @@ struct LocalMediaTranscodingSource {
     /// 【字段含义】本地视频文件的路径。
     /// 当 sourceType 为 MediaSourceVideoFile 时此字段有效，您可以使用该字段指定视频文件的路径。
     const char* videoFilePath = nullptr;
+
+    /// 【字段含义】自定义视频源 ID。
+    /// 当 sourceType 为 MediaSourceCustomVideo 时此字段有效，需与 addCustomVideoSource 传入的 sourceId 一致。
+    const char* customVideoSourceId = nullptr;
 
     /// 【字段含义】指定该路画面的坐标区域（单位：像素）。
     RECT rect = RECT{0};
@@ -192,7 +199,10 @@ enum LocalMediaTranscodingError {
     NoAvailableHevcDecoder = -12,
 
     /// 视频文件不存在。
-    VideoFileNotExist = -13
+    VideoFileNotExist = -13,
+
+    /// 不支持的自定义视频帧格式，目前仅支持 BGRA32 格式的内存数据。
+    UnsupportedCustomVideoFrameFormat = -14
 
 };
 
@@ -200,7 +210,7 @@ enum LocalMediaTranscodingError {
  * 摄像头源美颜参数
  */
 struct TXCameraBeautyParam {
-    /// 【字段含义】美颜风格。会整体影响下面磨皮、美白、锐化、红润的效果。2-优图美颜仅在 Mac 端生效，Windows 端设置该美颜风格将显示原画面。
+    /// 【字段含义】美颜风格。会整体影响下面磨皮、美白、红润的效果。2-优图美颜仅在 Mac 端生效，Windows 端设置该美颜风格将显示原画面。
     /// 【取值范围】0-平滑美颜，1-自然美颜，2-优图美颜，默认值：0。
     TXBeautyStyle beautyStyle = TXBeautyStyle::TXBeautyStyleSmooth;
 
@@ -212,8 +222,8 @@ struct TXCameraBeautyParam {
     /// 【取值范围】[0.0, 1.0]，默认值：0.0。
     float whitenessLevel = 0.0f;
 
-    /// 【字段含义】锐化程度。
-    /// 【取值范围】[0.0, 1.0]，默认值：0.0。
+    /// 【字段含义】锐化程度（已废弃）。
+    /// 【特别说明】该字段已废弃，设置后不生效，SDK 内部会自动选择合适的锐化程度。保留该字段仅用于兼容已有代码。
     float sharpenLevel = 0.0f;
 
     /// 【字段含义】红润程度。
@@ -551,6 +561,21 @@ class ILocalMediaTranscodingCallback {
      */
     virtual void onMediaSourceSizeChanged(const LocalMediaTranscodingSource& mediaSource, const SIZE& newSize) {
     }
+
+    /**
+     * 自定义视频源错误回调。
+     *
+     * 通过 {@link addCustomVideoSource} 传入的 sourceId 不合法，或通过 {@link sendCustomVideoFrame} 推送的视频帧无法参与合图时，SDK 会通过此回调异步通知您，该帧不会参与合图。
+     * @param sourceId 自定义视频源 ID。
+     * @param errCode  错误码：
+     *                 - InvalidParams：sourceId 或视频帧参数不合法。
+     *                 - UnsupportedCustomVideoFrameFormat：视频帧格式不受支持。
+     *                 - Error：SDK 内部错误。
+     * @param errMsg   错误信息，包含具体的出错原因。
+     * @note 同一 sourceId 连续出现同一视频帧错误时只回调一次；收到合法视频帧或错误码变化后，才会再次回调。
+     */
+    virtual void onCustomVideoSourceError(const char* sourceId, LocalMediaTranscodingError errCode, const char* errMsg) {
+    }
 };
 
 class ITXLocalMediaTranscoding {
@@ -795,6 +820,44 @@ class ITXLocalMediaTranscoding {
      * 移除视频文件。
      */
     virtual void removeVideoFileSource(const char* videoFilePath) = 0;
+
+    /**
+     * 添加自定义视频源。
+     *
+     * 添加后，在 {@link LocalMediaTranscodingParams} 的 inputSourceList 中配置 sourceType 为 MediaSourceCustomVideo、
+     * customVideoSourceId 为该 sourceId 的媒体源，再通过 {@link sendCustomVideoFrame} 推送视频帧即可参与合图。
+     * @param sourceId 自定义视频源 ID，由您指定，不可为空，长度不超过 64 字节。
+     * @note
+     *
+     *   - 添加立即生效，之后即可通过 {@link sendCustomVideoFrame} 推送视频帧。
+     *   - sourceId 不合法时添加失败，SDK 会通过 {@link onCustomVideoSourceError} 回调 InvalidParams。
+     */
+    virtual void addCustomVideoSource(const char* sourceId) = 0;
+
+    /**
+     * 向自定义视频源推送一帧视频数据。
+     *
+     * @param sourceId 自定义视频源 ID，须已通过 {@link addCustomVideoSource} 添加；未添加或已移除时，视频帧会被直接丢弃，不会回调错误。
+     * @param frame    视频帧，详情请参见 {@link TRTCVideoFrame}。
+     *                 - videoFormat 须为 TRTCVideoPixelFormat_BGRA32，bufferType 须为 TRTCVideoBufferType_Buffer。
+     *                 - 数据须逐行紧密排列，宽高均不超过 4096。
+     *                 - Alpha 通道按透明度生效：255 为不透明，0 为全透明。不需要透明效果时，请将 Alpha 填为 255。
+     *                 - timestamp、rotation 字段无效，SDK 统一使用内部时间戳，且不会旋转画面。
+     * @note
+     *
+     *   - 可在任意线程调用，但同一 sourceId 不能在多个线程同时调用。接口内完成校验并拷贝数据后立即返回，不等待合图处理；返回后 frame 中的数据可立即释放或复用。
+     *   - 视频帧不合法时会被丢弃，并通过 {@link onCustomVideoSourceError} 异步回调通知。
+     *   - 画面不变时无需持续推送，SDK 会一直使用最后一帧参与合图。
+     *   - 建议按 {@link LocalMediaTranscodingParams} 中 videoEncoderParams.videoFps 的频率推送，多推的帧会被丢弃，只会增加 CPU 开销。
+     */
+    virtual void sendCustomVideoFrame(const char* sourceId, const TRTCVideoFrame* frame) = 0;
+
+    /**
+     * 移除自定义视频源。
+     * @param sourceId 自定义视频源 ID。
+     * @note 移除立即生效，之后推送的视频帧会被丢弃。
+     */
+    virtual void removeCustomVideoSource(const char* sourceId) = 0;
 
     /**
      * 设置渲染窗口。

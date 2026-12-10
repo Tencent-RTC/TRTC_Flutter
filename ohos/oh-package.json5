@@ -1,7 +1,7 @@
 {
   "name": "tencent_rtc_sdk",
   "version": "1.0.0",
-  "description": "Please describe the basic information.",
+  "description": "TRTC Flutter SDK plugin for OpenHarmony.",
   "main": "index.ets",
   "author": "",
   "license": "Apache-2.0",

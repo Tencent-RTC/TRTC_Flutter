@@ -330,6 +330,9 @@ enum TXLiteAVWarning {
     /// 视频渲染失败
     WARNING_VIDEO_RENDER_FAIL = 2110,
 
+    /// 视频驱动版本过低
+    WARNING_VIDEO_DRIVER_VERSION_TOO_LOW = 2111,
+
     /// 虚拟背景设备不支持
     WARNING_VIRTUAL_BACKGROUND_DEVICE_UNSURPORTED = 8001,
 
@@ -341,6 +344,9 @@ enum TXLiteAVWarning {
 
     /// 虚拟背景性能不足
     WARNING_VIRTUAL_BACKGROUND_PERFORMANCE_INSUFFICIENT = 8004,
+
+    /// 人脸测距回调通知
+    WARNING_FACE_DISTANCE_CALLBACK = 8100,
 
     /////////////////////////////////////////////////////////////////////////////////
     //       音频相关警告码
