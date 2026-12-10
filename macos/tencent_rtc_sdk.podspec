@@ -1,43 +1,34 @@
-#
-# To learn more about a Podspec see http://guides.cocoapods.org/syntax/podspec.html.
-# Run `pod lib lint tencent_rtc_sdk.podspec` to validate before publishing.
-#
+require "yaml"
+require "ostruct"
+project = OpenStruct.new YAML.load_file("../pubspec.yaml")
 
 Pod::Spec.new do |s|
-   s.name             = 'tencent_rtc_sdk'
-   s.version          = '10.4'
-   s.summary          = '腾讯云实时音视频插件'
-   s.description      = <<-DESC
-   腾讯云实时音视频插件.
-                         DESC
-   s.homepage         = 'http://example.com'
-   s.license          = { :file => '../LICENSE' }
-   s.author           = { 'Your Company' => 'email@example.com' }
-   s.source           = { :path => '.' }
-   s.source_files     = 'tencent_rtc_sdk/Sources/**/*'
-   s.dependency 'FlutterMacOS'
+  s.name             = 'tencent_rtc_sdk'
+  s.version          = project.version
+  s.summary          = '腾讯云实时音视频 Flutter 插件'
+  s.description      = project.description
+  s.homepage         = 'http://example.com'
+  s.license          = { :file => '../LICENSE' }
+  s.author           = { 'Your Company' => 'email@example.com' }
+  s.source           = { :path => '.' }
 
-   s.platform = :osx, '10.11'
-   # s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
-   # Flutter.framework does not contain a i386 slice. Only x86_64 simulators are supported.
-   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'VALID_ARCHS[sdk=iphonesimulator*]' => 'x86_64',
-        # SymbolDummy.m / CameraDeviceTestBridge.mm 以 "live_c_api/xxx.h" 相对路径引用 C API 头文件
-        'HEADER_SEARCH_PATHS' => '"${PODS_TARGET_SRCROOT}/tencent_rtc_sdk/Sources/tencent_rtc_sdk_c/include"' }
-   s.swift_version = '5.0'
+  s.source_files = 'tencent_rtc_sdk/Sources/tencent_rtc_sdk_core/**/*.{h,mm}'
 
-   # 启用静态库
-   s.static_framework = true
+  s.public_header_files = 'tencent_rtc_sdk/Sources/tencent_rtc_sdk_core/include/**/*.h'
 
-   # 资源导入
-   s.vendored_frameworks = '**/*.framework'
-	 s.project_header_files = 'tencent_rtc_sdk/Sources/tencent_rtc_sdk_c/include/**/*.h'
+  s.static_framework = true
 
-  s.public_header_files = 'tencent_rtc_sdk/Sources/tencent_rtc_sdk_c/include/**/*.h'
-  
-  s.frameworks = 'CoreGraphics', 'ImageIO',
-                 'Accelerate', 'MetalKit', 'MetalPerformanceShaders'
-  
-  # SDK 依赖
-  s.dependency 'TXLiteAVSDK_TRTC_Mac', '13.6.21648'
+  s.frameworks = 'CoreVideo', 'CoreMedia', 'CoreFoundation',
+                 'CoreGraphics', 'ImageIO', 'Accelerate', 'MetalKit', 'MetalPerformanceShaders'
 
+  s.osx.deployment_target = '10.11'
+  s.osx.dependency 'FlutterMacOS'
+  if File.exist?('tencent_rtc_sdk/Frameworks/TXLiteAVSDK_TRTC_Mac.xcframework')
+    s.osx.vendored_frameworks = 'tencent_rtc_sdk/Frameworks/TXLiteAVSDK_TRTC_Mac.xcframework',
+                                'tencent_rtc_sdk/Frameworks/TXSoundTouch.xcframework',
+                                'tencent_rtc_sdk/Frameworks/TXFFmpeg.xcframework'
+  else
+    s.osx.dependency 'TXLiteAVSDK_TRTC_Mac', '13.6.21648'
+  end
+  s.osx.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 end

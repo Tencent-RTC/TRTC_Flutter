@@ -3,8 +3,8 @@ import 'package:api_example/common/room_input_prefs.dart';
 import 'package:api_example/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_video_view.dart';
-import 'package:tencent_rtc_sdk/tx_device_manager.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
+import 'package:tencent_rtc_sdk/src/api/tx_device_manager.dart';
 import 'device_manager_state.dart';
 
 class DeviceManagerPage extends StatefulWidget {

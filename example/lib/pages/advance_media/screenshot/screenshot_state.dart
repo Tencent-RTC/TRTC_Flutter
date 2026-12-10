@@ -4,11 +4,10 @@ import 'package:api_example/common/room_id_spec.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:tencent_rtc_sdk/bindings/trtc/trtc_cloud_native.dart';
 import 'package:tencent_rtc_sdk/trtc_cloud.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_listener.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_video_view.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_listener.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
 import '../../../debug/generate_test_user_sig.dart';
 
 class ScreenshotState extends ChangeNotifier {
@@ -85,9 +84,7 @@ class ScreenshotState extends ChangeNotifier {
     _pendingSnapshotUserId = effectiveUserId;
     _pendingStreamType = streamType;
     _pendingSourceType = sourceType;
-    if (Platform.isAndroid) {
-      _trtcCloud?.snapshotVideo(effectiveUserId, streamType, sourceType);
-    } else if (Platform.isIOS) {
+    if (Platform.isIOS) {
       _snapshotRetriedWithEmptyPath = false;
       final dir = await getTemporaryDirectory();
       final path =
@@ -96,8 +93,7 @@ class ScreenshotState extends ChangeNotifier {
       _trtcCloud?.snapshotVideo(effectiveUserId, streamType, sourceType,
           path: path);
     } else {
-      TRTCCloudNative.instance.snapshotVideo(
-          effectiveUserId, streamType, sourceType);
+      _trtcCloud?.snapshotVideo(effectiveUserId, streamType, sourceType);
     }
   }
 

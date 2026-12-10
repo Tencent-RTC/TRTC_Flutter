@@ -20,6 +20,13 @@ add_executable(${BINARY_NAME} WIN32
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
+# Emit PDB for the runner exe in all configurations (release included) so
+# native crashes in trtc_flutter_api_example.exe can be symbolicated.
+if(MSVC)
+  target_compile_options(${BINARY_NAME} PRIVATE /Zi)
+  target_link_options(${BINARY_NAME} PRIVATE /DEBUG /OPT:REF /OPT:ICF)
+endif()
+
 # Add preprocessor definitions for the build version.
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MAJOR=${FLUTTER_VERSION_MAJOR}")

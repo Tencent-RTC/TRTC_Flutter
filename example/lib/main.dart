@@ -5,7 +5,7 @@ import 'package:api_example/router/router_page.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

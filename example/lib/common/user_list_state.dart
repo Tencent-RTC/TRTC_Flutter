@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:tencent_rtc_sdk/trtc_cloud.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_listener.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_listener.dart';
 
 class UserInfo extends ChangeNotifier{
   String userId;

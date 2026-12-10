@@ -1,7 +1,5 @@
-// The Android Gradle Plugin builds the native code with the Android NDK.
-
-group 'com.tencent.trtcplugin'
-version '1.0'
+group = "com.tencent.trtcplugin"
+version = "1.0-SNAPSHOT"
 
 buildscript {
     repositories {
@@ -10,57 +8,82 @@ buildscript {
     }
 
     dependencies {
-        // The Android Gradle Plugin knows how to build native code with the NDK.
-        classpath 'com.android.tools.build:gradle:7.2.0'
+        classpath("com.android.tools.build:gradle:8.1.0")
     }
 }
 
-rootProject.allprojects {
+allprojects {
     repositories {
         google()
         mavenCentral()
-
     }
 }
 
-apply plugin: 'com.android.library'
+apply plugin: "com.android.library"
 
 android {
-    // Bumping the plugin compileSdkVersion requires all clients of this plugin
-    // to bump the version in their app.
-    compileSdkVersion 31
-
-    if (project.android.hasProperty("flutter")) {
-        ndkVersion flutter.ndkVersion
-    } else {
-        ndkVersion "21.4.7075529"
-    }
-
     if (project.android.hasProperty("namespace")) {
-        namespace "com.tencent.trtcplugin"
+        namespace = "com.tencent.trtcplugin"
     }
+
+    compileSdk = 34
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
     }
 
     defaultConfig {
-        minSdkVersion 16
+        minSdk = 21
+        ndk {
+            abiFilters "arm64-v8a", "armeabi-v7a"
+        }
+    }
+
+    sourceSets {
+        main {
+            // 本地 native SDK 以「jar + 裸 so」形式在 libs/<abi>/目录        
+            jniLibs.srcDirs = ['libs']
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+        }
+    }
+
+    dependencies {
+        testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+        testImplementation("org.mockito:mockito-core:5.10.0")
+    }
+
+    testOptions {
+        unitTests.all {
+            useJUnitPlatform()
+
+            testLogging {
+               events "passed", "skipped", "failed", "standardOut", "standardError"
+               outputs.upToDateWhen {false}
+               showStandardStreams = true
+            }
+        }
     }
 }
 
 // Single source of the underlying LiteAVSDK series/version; super_player follows these.
-def liteavSdkGroupId = "com.tencent.liteav"
 def liteavSdkModule = "LiteAVSDK_Professional"
 def liteavSdkVersion = "13.6.0.20747"
-rootProject.ext.rtcSdkLiteavSdkGroupId = liteavSdkGroupId
 rootProject.ext.rtcSdkLiteavSdkModule = liteavSdkModule
 rootProject.ext.rtcSdkLiteavSdkVersion = liteavSdkVersion
-println("[TencentRTC] liteavSdk: ${liteavSdkGroupId}:${liteavSdkModule}:${liteavSdkVersion}")
+
+def useLocalLiteavSdk = !fileTree(dir: 'libs', include: ['*.aar', '*.jar']).files.isEmpty()
 
 dependencies {
-    api "${liteavSdkGroupId}:${liteavSdkModule}:${liteavSdkVersion}"
+    if (useLocalLiteavSdk) {
+        api fileTree(dir: 'libs', include: ['*.aar', '*.jar'])
+    } else {
+        api "com.tencent.liteav:${liteavSdkModule}:${liteavSdkVersion}"
+    }
     api 'com.tencent.liteav:custom-video-processor:1.0.1'
 }
-

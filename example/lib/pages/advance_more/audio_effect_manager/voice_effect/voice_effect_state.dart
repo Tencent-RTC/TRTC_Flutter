@@ -3,10 +3,10 @@ import 'package:api_example/debug/generate_test_user_sig.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:tencent_rtc_sdk/trtc_cloud.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_listener.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_video_view.dart';
-import 'package:tencent_rtc_sdk/tx_audio_effect_manager.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_listener.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
+import 'package:tencent_rtc_sdk/src/api/tx_audio_effect_manager.dart';
 
 class VoiceEffectState extends ChangeNotifier {
   final String userId;

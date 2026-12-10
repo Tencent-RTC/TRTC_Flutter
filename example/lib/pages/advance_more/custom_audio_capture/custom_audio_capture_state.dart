@@ -6,8 +6,8 @@ import 'package:api_example/debug/generate_test_user_sig.dart';
 import 'package:api_example/l10n/gen/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tencent_rtc_sdk/trtc_cloud.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_listener.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_listener.dart';
 
 /// custom_audio_capture 场景独有的运行时状态语义（复用 [CallStatus] 无法覆盖的部分）。
 enum CustomAudioExtraStatusCode {

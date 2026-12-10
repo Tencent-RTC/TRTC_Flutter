@@ -1,10 +1,12 @@
+import 'dart:ui' as ui;
+
 import 'package:api_example/common/room_id_spec.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:tencent_rtc_sdk/trtc_cloud.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_listener.dart';
-import 'package:tencent_rtc_sdk/trtc_cloud_video_view.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_listener.dart';
+import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
 import '../../../debug/generate_test_user_sig.dart';
 
 class ScreenShareState extends ChangeNotifier {
@@ -43,6 +45,26 @@ class ScreenShareState extends ChangeNotifier {
 
   List<TRTCScreenCaptureSourceInfo> shareSources = [];
   TRTCScreenCaptureSourceInfo? selectedSource;
+
+  /// Requested thumbnail / icon size passed to [getScreenCaptureSources].
+  static const _thumbWidth = 120;
+  static const _thumbHeight = 68;
+  static const _iconWidth = 32;
+  static const _iconHeight = 32;
+
+  /// Decoded thumbnails / icons keyed by source (type + viewId).
+  final Map<String, ui.Image> _thumbImages = {};
+  final Map<String, ui.Image> _iconImages = {};
+  bool _disposed = false;
+
+  ui.Image? thumbImageOf(TRTCScreenCaptureSourceInfo source) =>
+      _thumbImages[_sourceKey(source)];
+
+  ui.Image? iconImageOf(TRTCScreenCaptureSourceInfo source) =>
+      _iconImages[_sourceKey(source)];
+
+  String _sourceKey(TRTCScreenCaptureSourceInfo source) =>
+      '${source.type.value()}:${source.viewId}';
 
   /// Sub-stream encoder params
   TRTCVideoResolution subStreamResolution = TRTCVideoResolution.res_1920_1080;
@@ -125,12 +147,81 @@ class ScreenShareState extends ChangeNotifier {
   void refreshShareSources() {
     if (!isDesktop) return;
     final list = _trtcCloud?.getScreenCaptureSources(
-      TRTCSize(width: 120, height: 68),
-      TRTCSize(width: 32, height: 32),
+      TRTCSize(width: _thumbWidth, height: _thumbHeight),
+      TRTCSize(width: _iconWidth, height: _iconHeight),
     );
     shareSources = list?.sourceList ?? [];
     selectedSource ??= shareSources.isNotEmpty ? shareSources.first : null;
     notifyListeners();
+    _decodeSourceImages();
+  }
+
+  /// Decodes the BGRA thumbnail / icon of every source into [ui.Image].
+  Future<void> _decodeSourceImages() async {
+    final thumbs = <String, ui.Image>{};
+    final icons = <String, ui.Image>{};
+    for (final source in shareSources) {
+      final key = _sourceKey(source);
+      final thumb =
+          await _decodeBgra(source.thumbBGRA, _thumbWidth, _thumbHeight);
+      if (thumb != null) thumbs[key] = thumb;
+      final icon = await _decodeBgra(source.iconBGRA, _iconWidth, _iconHeight);
+      if (icon != null) icons[key] = icon;
+    }
+    if (_disposed) {
+      for (final image in thumbs.values) {
+        image.dispose();
+      }
+      for (final image in icons.values) {
+        image.dispose();
+      }
+      return;
+    }
+    for (final image in _thumbImages.values) {
+      image.dispose();
+    }
+    for (final image in _iconImages.values) {
+      image.dispose();
+    }
+    _thumbImages
+      ..clear()
+      ..addAll(thumbs);
+    _iconImages
+      ..clear()
+      ..addAll(icons);
+    notifyListeners();
+  }
+
+  /// Decodes a BGRA buffer; [fallbackWidth] / [fallbackHeight] are used when
+  /// the native layer fills the pixels but leaves width / height at 0.
+  static Future<ui.Image?> _decodeBgra(
+      TRTCImageBuffer image, int fallbackWidth, int fallbackHeight) async {
+    final bytes = image.buffer;
+    if (bytes == null) return null;
+    final width = image.width > 0 ? image.width : fallbackWidth;
+    final height = image.height > 0 ? image.height : fallbackHeight;
+    final expected = width * height * 4;
+    if (bytes.length < expected) return null;
+    final data =
+        bytes.length == expected ? bytes : Uint8List.sublistView(bytes, 0, expected);
+    ui.ImmutableBuffer? buffer;
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
+    try {
+      buffer = await ui.ImmutableBuffer.fromUint8List(data);
+      descriptor = ui.ImageDescriptor.raw(buffer,
+          width: width, height: height, pixelFormat: ui.PixelFormat.bgra8888);
+      codec = await descriptor.instantiateCodec();
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } catch (e) {
+      debugPrint('ScreenShare decode source image failed: $e');
+      return null;
+    } finally {
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer?.dispose();
+    }
   }
 
   void selectShareSource(TRTCScreenCaptureSourceInfo source) {
@@ -356,6 +447,15 @@ class ScreenShareState extends ChangeNotifier {
     _trtcCloud?.stopLocalPreview();
     _trtcCloud?.exitRoom();
     if (_listener != null) _trtcCloud?.unRegisterListener(_listener!);
+    _disposed = true;
+    for (final image in _thumbImages.values) {
+      image.dispose();
+    }
+    for (final image in _iconImages.values) {
+      image.dispose();
+    }
+    _thumbImages.clear();
+    _iconImages.clear();
     super.dispose();
   }
 }

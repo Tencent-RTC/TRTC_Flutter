@@ -47,3 +47,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Swift Package Manager (auto-generated per Xcode version; v3 format is
+# incompatible with Xcode 15, so do not commit the resolved lockfile)
+**/xcshareddata/swiftpm/Package.resolved

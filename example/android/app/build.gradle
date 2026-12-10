@@ -25,7 +25,7 @@ if (flutterVersionName == null) {
 
 android {
     namespace = "io.trtc.flutter.apiexample"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -66,4 +66,8 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation 'com.google.guava:listenablefuture:1.0'
 }

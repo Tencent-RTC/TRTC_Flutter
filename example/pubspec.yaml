@@ -20,7 +20,7 @@ version: 1.0.0+1
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
-  flutter: ">=3.22.0"
+  flutter: ">=3.24.0"
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -41,16 +41,12 @@ dependencies:
   cupertino_icons: ^1.0.2
   crypto: ^3.0.1
   permission_handler: ^11.0.0
-  fluttertoast: 8.2.12
   path_provider: ^2.1.5
   file: ^6.0.0
   shared_preferences: ^2.2.2
 
   tencent_rtc_sdk:
     path: ../
-#  fluttertoast:
-#    git:
-#      url: "https://gitcode.com/openharmony-sig/flutter_fluttertoast.git"
 #  permission_handler:
 #    git:
 #      url: "https://gitcode.com/openharmony-sig/flutter_permission_handler.git"

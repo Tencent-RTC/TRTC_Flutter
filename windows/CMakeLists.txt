@@ -1,75 +1,135 @@
-# The Flutter tooling requires that developers have a version of Visual Studio
-# installed that includes CMake 3.14 or later. You should not increase this
-# version, as doing so will cause the plugin to fail to compile for some
-# customers of the plugin.
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.14)
 
-# Project-level configuration.
-set(PROJECT_NAME "tencent_rtc_sdk")
-project(${PROJECT_NAME} LANGUAGES C CXX)
+set(PROJECT_NAME "trtc_flutter_sdk")
+project(${PROJECT_NAME} LANGUAGES CXX)
 
-add_compile_options(/wd4702)
-add_compile_options(/wd4152)
-add_compile_options(/wd4819)
-# This value is used when generating builds using this plugin, so it must
-# not be changed
+cmake_policy(VERSION 3.14...3.25)
+
 set(PLUGIN_NAME "tencent_rtc_sdk_plugin")
 
-# Any new source files that you add to the plugin should be added here.
 list(APPEND PLUGIN_SOURCES
-  "trtc_plugin.cpp"
-  "trtc_plugin.h"
-  "view/texture_view_factory.h"
-  "view/texture_view_factory.cpp"
-  "view/main_thread_dispatcher.h"
-  "view/main_thread_dispatcher.cpp"
-  "view/video_frame_dispatcher.h"
-  "view/video_frame_dispatcher.cpp"
-  "view/tx_cloud_video_view_channel.h"
-  "view/tx_cloud_video_view_channel.cpp"
+  "liteav_plugin.cpp"
+  "base_plugin.h"
+  "flutter_event_bus.cpp"
+  "flutter_event_bus.h"
+  "trtc/trtc_plugin.cpp"
+  "trtc/trtc_plugin.h"
 )
 
+list(APPEND PLUGIN_SOURCES
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/dart_api_dl/dart_api_dl.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/event_dispatcher/trtc/trtc_event_dispatcher.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/event_dispatcher/trtc/chorus_music_player_event_dispatcher.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/event_dispatcher/trtc/ai_transcriber_manager_event_dispatcher.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/event_dispatcher/trtc/audio_effect_manager_event_dispatcher.cc"
+)
 
-# Define the plugin library target. Its name must not be changed (see comment
-# on PLUGIN_NAME above).
+list(APPEND PLUGIN_SOURCES
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/renderer/trtc_video_renderer.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/renderer/trtc_video_renderer_manager.cpp"
+  "trtc/trtc_video_renderer_windows.cpp"
+)
+
+list(APPEND PLUGIN_SOURCES
+  "texture/texture_manager.cpp"
+  "texture/texture_manager.h"
+)
+
 add_library(${PLUGIN_NAME} SHARED
-  "include/tencent_rtc_sdk/trtc_plugin_c_api.h"
-  "trtc_plugin_c_api.cpp"
+  "include/tencent_rtc_sdk/liteav_plugin.h"
   ${PLUGIN_SOURCES}
 )
 
-# Apply a standard set of build settings that are configured in the
-# application-level CMakeLists.txt. This can be removed for plugins that want
-# full control over build settings.
 apply_standard_settings(${PLUGIN_NAME})
 
-# Symbols are hidden by default to reduce the chance of accidental conflicts
-# between plugins. This should not be removed; any symbols that should be
-# exported should be explicitly exported with the FLUTTER_PLUGIN_EXPORT macro.
+if(MSVC)
+  target_compile_options(${PLUGIN_NAME} PRIVATE /utf-8)
+  target_compile_options(${PLUGIN_NAME} PRIVATE /Zi)
+  target_link_options(${PLUGIN_NAME} PRIVATE /DEBUG /OPT:REF /OPT:ICF)
+endif()
+
 set_target_properties(${PLUGIN_NAME} PROPERTIES
   CXX_VISIBILITY_PRESET hidden)
 target_compile_definitions(${PLUGIN_NAME} PRIVATE FLUTTER_PLUGIN_IMPL)
 
-# Source include directories and library dependencies. Add any plugin-specific
-# dependencies here.
-target_include_directories(${PLUGIN_NAME} PRIVATE
+target_include_directories(${PLUGIN_NAME} PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/sdk"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/dart_api_dl"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/event_dispatcher"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/event_dispatcher/trtc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/renderer")
+target_link_libraries(${PLUGIN_NAME} PRIVATE
+  flutter
+  flutter_wrapper_plugin
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/liteav.lib"
+  d3d11
+  dxgi
+  user32
 )
-target_include_directories(${PLUGIN_NAME} INTERFACE
-  "${CMAKE_CURRENT_SOURCE_DIR}/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/view"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../src/dart_api"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../src/jsoncpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../src/trtc_c_api"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../src/trtc_plugin_adapter.h"
-  )
-target_link_libraries(${PLUGIN_NAME} PRIVATE flutter flutter_wrapper_plugin "Ws2_32" "${CMAKE_CURRENT_SOURCE_DIR}/lib/liteav.lib")
 
-# List of absolute paths to libraries that should be bundled with the plugin.
-# This list could contain prebuilt libraries, or libraries created by an
-# external build triggered from this build file.
 set(tencent_rtc_sdk_bundled_libraries
-  "${CMAKE_CURRENT_SOURCE_DIR}/lib/txsoundtouch.dll;${CMAKE_CURRENT_SOURCE_DIR}/lib/txffmpeg.dll;${CMAKE_CURRENT_SOURCE_DIR}/lib/liteav.dll;${CMAKE_CURRENT_SOURCE_DIR}/lib/liteav_screen.dll;"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/txsoundtouch.dll"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/txffmpeg.dll"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/liteav.dll"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/liteav_screen.dll"
   PARENT_SCOPE
 )
+
+if (${include_${PROJECT_NAME}_tests})
+set(TEST_RUNNER "${PROJECT_NAME}_test")
+enable_testing()
+
+include(FetchContent)
+FetchContent_Declare(
+  googletest
+  URL https://github.com/google/googletest/archive/release-1.11.0.zip
+)
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "Disable installation of googletest" FORCE)
+FetchContent_MakeAvailable(googletest)
+
+add_executable(${TEST_RUNNER}
+  test/trtc_flutter_sdk_plugin_test.cpp
+  ${PLUGIN_SOURCES}
+)
+apply_standard_settings(${TEST_RUNNER})
+if(MSVC)
+  target_compile_options(${TEST_RUNNER} PRIVATE /utf-8)
+endif()
+
+target_compile_definitions(${TEST_RUNNER} PRIVATE FLUTTER_PLUGIN_IMPL)
+target_include_directories(${TEST_RUNNER} PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/sdk"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/dart_api_dl"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/event_dispatcher"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/event_dispatcher/trtc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/renderer")
+target_link_libraries(${TEST_RUNNER} PRIVATE flutter_wrapper_plugin)
+target_link_libraries(${TEST_RUNNER} PRIVATE gtest_main gmock)
+target_link_libraries(${TEST_RUNNER} PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/liteav.lib"
+  d3d11
+  dxgi
+  user32
+)
+add_custom_command(TARGET ${TEST_RUNNER} POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+  "${FLUTTER_LIBRARY}" $<TARGET_FILE_DIR:${TEST_RUNNER}>
+)
+foreach(trtc_runtime_dll liteav.dll liteav_screen.dll txffmpeg.dll txsoundtouch.dll)
+  add_custom_command(TARGET ${TEST_RUNNER} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${CMAKE_CURRENT_SOURCE_DIR}/lib/${trtc_runtime_dll}"
+    $<TARGET_FILE_DIR:${TEST_RUNNER}>
+  )
+endforeach()
+
+include(GoogleTest)
+gtest_discover_tests(${TEST_RUNNER})
+endif()

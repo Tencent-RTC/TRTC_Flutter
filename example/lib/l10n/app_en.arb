@@ -1068,5 +1068,16 @@
   "audioRouteChangedMsg": "Audio route changed: {route}",
   "@audioRouteChangedMsg": {"placeholders": {"route": {"type": "Object"}}},
   "playoutVolumeLabel": "Playout Volume",
-  "publishVolumeLabel": "Publish Volume"
+  "publishVolumeLabel": "Publish Volume",
+
+  "sceneMultiInstance": "Multi-Instance Rooms",
+  "descMultiInstance": "Concurrent main + sub cloud rooms",
+  "multiInstanceTitle": "Multi-Instance Multi-Room Test",
+  "mainRoom": "Main Room",
+  "subRoom": "Sub Room",
+  "createMainInstance": "Create Main",
+  "destroyMainInstance": "Destroy Main",
+  "createSubInstance": "Create Sub",
+  "destroySubInstance": "Destroy Sub",
+  "videoLabel": "Video"
 }
