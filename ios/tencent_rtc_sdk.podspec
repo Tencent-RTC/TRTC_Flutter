@@ -25,8 +25,12 @@ Pod::Spec.new do |s|
 
   s.ios.deployment_target = '12.0'
   s.ios.dependency 'Flutter'
-  if File.exist?('tencent_rtc_sdk/Frameworks/TXLiteAVSDK_Professional.xcframework')
-    s.ios.vendored_frameworks = 'tencent_rtc_sdk/Frameworks/TXLiteAVSDK_Professional.xcframework',
+  local_liteav_sdk = ['TXLiteAVSDK_Professional', 'TXLiteAVSDK_TRTC'].find do |name|
+    File.exist?("tencent_rtc_sdk/Frameworks/#{name}.xcframework")
+  end
+
+  if local_liteav_sdk
+    s.ios.vendored_frameworks = "tencent_rtc_sdk/Frameworks/#{local_liteav_sdk}.xcframework",
                                 'tencent_rtc_sdk/Frameworks/TXSoundTouch.xcframework',
                                 'tencent_rtc_sdk/Frameworks/TXFFmpeg.xcframework'
     s.ios.framework = 'AVFoundation', 'AssetsLibrary', 'CoreMotion', 'SystemConfiguration',

@@ -1,5 +1,5 @@
-Win:13.6.99.2008
+iOS-trtc:13.6.99.1873
 Android-trtc:13.6.99.2652
 Mac:13.6.99.1873
-iOS-trtc:13.6.99.1873
-Flutter SDK:13.7.0.7571
+Win:13.6.99.2008
+Flutter SDK:13.6.1.7573
