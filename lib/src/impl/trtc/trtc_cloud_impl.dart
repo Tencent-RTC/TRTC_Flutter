@@ -54,6 +54,8 @@ class TRTCCloudImpl implements TRTCCloud {
   static final TRTCLogParams _logParams = TRTCLogParams();
 
   static bool get useTextureRender => _useTextureRender ?? true;
+
+  static bool _isMethodChannelHandlerRegistered = false;
   
   void _ensureTextureRenderQueried() {
     if (_useTextureRender != null) return;
@@ -79,7 +81,28 @@ class TRTCCloudImpl implements TRTCCloud {
   TXAITranscriberManagerImpl? _aiTranscriberManager;
   TRTCVideoStreamType? _screenCaptureStreamType;
 
+  static void _registerMethodChannelHandler() {
+    if (_isMethodChannelHandlerRegistered) return;
+    _isMethodChannelHandlerRegistered = true;
+    try {
+      _mainMethodChannel.setMethodCallHandler((MethodCall call) async {
+        if (call.method == 'onDetachedFromEngine') {
+          destroySharedInstance();
+          return true;
+        }
+        return null;
+      });
+    } catch (error) {
+      TRTCLog(
+        'TRTCCloudImpl',
+        'register method channel handler fail: $error',
+        level: TRTCCloudNative.logLevelWarning,
+      );
+    }
+  }
+
   static Future<TRTCCloudImpl> sharedInstance() async {
+    _registerMethodChannelHandler();
     if (_trtcCloud == null) {
       _trtcCloud = TRTCCloudImpl._(TRTCCloudNative.createMainInstance());
       // One-shot diagnostic: warn if the loaded native library is missing
@@ -106,6 +129,7 @@ class TRTCCloudImpl implements TRTCCloud {
     try {
       instance._destroyAllSubClouds();
       instance._disposeResources();
+      instance._native.exitRoom();
       instance._native.destroyInstance();
     } catch (error) {
       TRTCLog(
@@ -151,6 +175,7 @@ class TRTCCloudImpl implements TRTCCloud {
     try {
       subCloud._disposed = true;
       subCloud._disposeResources();
+      subCloud._native.exitRoom();
       _native.destroySubCloud(subCloud._native);
     } catch (error) {
       TRTCLog(
