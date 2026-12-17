@@ -24,6 +24,8 @@ public class LiteAVPlugin implements FlutterPlugin, MethodCallHandler {
 
     private static final String METHOD_GET_PLATFORM_VERSION = "getPlatformVersion";
 
+    private static final String METHOD_ON_DETACHED_FROM_ENGINE = "onDetachedFromEngine";
+
     private static final char NAMESPACE_SEPARATOR = '.';
 
     static {
@@ -84,6 +86,15 @@ public class LiteAVPlugin implements FlutterPlugin, MethodCallHandler {
     @Override
     public void onDetachedFromEngine(@NonNull FlutterPlugin.FlutterPluginBinding binding) {
         detachAndCleanup();
+        notifyEngineDetached();
+    }
+
+    private void notifyEngineDetached() {
+        if (mainMethodChannel == null) {
+            return;
+        }
+        mainMethodChannel.invokeMethod(METHOD_ON_DETACHED_FROM_ENGINE, null);
+        mainMethodChannel = null;
     }
 
     private void registerSubPlugin(@NonNull BasePlugin subPlugin) {
@@ -95,7 +106,6 @@ public class LiteAVPlugin implements FlutterPlugin, MethodCallHandler {
     private void detachAndCleanup() {
         if (mainMethodChannel != null) {
             mainMethodChannel.setMethodCallHandler(null);
-            mainMethodChannel = null;
         }
         if (mainEventBus != null) {
             mainEventBus.dispose();

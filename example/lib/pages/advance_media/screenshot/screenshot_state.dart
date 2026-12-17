@@ -5,9 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tencent_rtc_sdk/trtc_cloud.dart';
-import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/src/api/trtc_cloud_listener.dart';
-import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
 import '../../../debug/generate_test_user_sig.dart';
 
 class ScreenshotState extends ChangeNotifier {

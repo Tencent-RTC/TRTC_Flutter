@@ -1,14 +1,9 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:api_example/common/room_id_spec.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:tencent_rtc_sdk/src/bindings/trtc/trtc_cloud_native.dart';
 import 'package:tencent_rtc_sdk/trtc_cloud.dart';
-import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
-import 'package:tencent_rtc_sdk/src/api/trtc_cloud_listener.dart';
-import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
 import '../../../debug/generate_test_user_sig.dart';
 
 class VideoMuteImageState extends ChangeNotifier {

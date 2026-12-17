@@ -1,12 +1,12 @@
 name: tencent_rtc_sdk
-description: A powerful real-time SDK for Video Calling and Live Video Streaming. Delivers ultra-low latency and crystal-clear audio/video via​ a simple API for quick integration.
+description: "A powerful real-time SDK for Video Calling and Live Video Streaming. Delivers ultra-low latency and crystal-clear audio/video via​ a simple API for quick integration."
 version: 13.6.1
 homepage: https://trtc.io/
 repository: https://github.com/Tencent-RTC/TRTC_Flutter
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
-  flutter: '>=3.10.0'
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.22.0'
 
 topics:
   - webrtc
@@ -20,6 +20,7 @@ dependencies:
   ffi: ^2.0.1
   image: ^4.1.0
   json_annotation: ^4.8.1
+  tencent_rtc_sdk_web: ^5.22.1
 
 dev_dependencies:
   flutter_test:
