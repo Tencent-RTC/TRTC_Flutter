@@ -17,7 +17,6 @@
 #include <typeinfo>
 #include <utility>
 
-#include "../lib/native/common/log.h"
 #include "tencent_rtc_sdk/liteav_plugin.h"
 #include "trtc/trtc_plugin.h"
 

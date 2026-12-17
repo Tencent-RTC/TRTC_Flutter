@@ -7,15 +7,14 @@
 #include <dxgi.h>
 #include <windows.h>
 
-#include <cstdio>
+#include <string>
 
 #include "../../lib/native/common/log.h"
 
 namespace liteav {
 namespace trtc {
 // Defined in liteav_plugin.cpp; returns the ANGLE adapter LUID captured at
-// plugin registration, or false when the engine did not expose it. Used to
-// anchor our shared-texture device on the same adapter.
+// plugin registration, or false when the engine did not expose it.
 bool GetAngleAdapterLuid(LUID* out_luid);
 }  // namespace trtc
 }  // namespace liteav
@@ -61,9 +60,22 @@ Microsoft::WRL::ComPtr<IDXGIAdapter> FindAdapterByLuid(const LUID& luid) {
   return nullptr;
 }
 
-// [diagnostic] Log which GPU adapter a D3D11 device lives on, so we can compare
-// it with the ANGLE adapter. If they differ, the legacy DXGI shared handle
-// cannot be opened cross-adapter and the preview goes black (P1-9).
+void LogAdapter(const char* tag, IDXGIAdapter* adapter, int64_t view_id) {
+  DXGI_ADAPTER_DESC desc = {};
+  adapter->GetDesc(&desc);
+  char name[128] = {};
+  WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, name, sizeof(name), nullptr, nullptr);
+  TRTCLog("TRTCVideoRendererWindows",
+          std::string("[diag] ") + tag + ": " + name +
+              ", LUID=" + std::to_string(desc.AdapterLuid.HighPart) + ":" +
+              std::to_string(static_cast<uint32_t>(desc.AdapterLuid.LowPart)) +
+              ", viewId: " + std::to_string(view_id),
+          log_error);
+}
+
+// [diagnostic] Logs which GPU adapter a D3D11 device lives on, so it can be
+// compared with the ANGLE adapter. If they differ, the legacy DXGI shared
+// handle cannot be opened cross-adapter and the preview goes black (P1-9).
 void LogDeviceAdapter(ID3D11Device* device, const char* source, int64_t view_id) {
   if (device == nullptr)
     return;
@@ -73,21 +85,13 @@ void LogDeviceAdapter(ID3D11Device* device, const char* source, int64_t view_id)
   Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
   if (FAILED(dxgi_device->GetAdapter(&adapter)))
     return;
-  DXGI_ADAPTER_DESC desc = {};
-  adapter->GetDesc(&desc);
-  char name[128] = {};
-  WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, name, sizeof(name), nullptr, nullptr);
-  TRTCLog("TRTCVideoRendererWindows",
-          std::string("[diag] shared device adapter (") + source + "): " + name +
-              ", LUID=" + std::to_string(desc.AdapterLuid.HighPart) + ":" +
-              std::to_string(static_cast<uint32_t>(desc.AdapterLuid.LowPart)) +
-              ", viewId: " + std::to_string(view_id),
-          log_error);
+  LogAdapter(source, adapter.Get(), view_id);
 }
 
-// [diagnostic] Log the ANGLE adapter (captured at plugin registration as a LUID)
-// alongside the shared device adapter, so the two can be compared in the log.
-void LogAngleAdapter() {
+// [diagnostic] Logs the ANGLE adapter (captured at plugin registration as a
+// LUID). Deferred to the first frame because the LiteAV logger is not yet
+// initialized when the plugin registers.
+void LogAngleAdapter(int64_t view_id) {
   LUID angle_luid = {};
   if (!liteav::trtc::GetAngleAdapterLuid(&angle_luid)) {
     TRTCLog("TRTCVideoRendererWindows", "[diag] ANGLE adapter: unavailable", log_error);
@@ -96,15 +100,7 @@ void LogAngleAdapter() {
   Microsoft::WRL::ComPtr<IDXGIAdapter> adapter = FindAdapterByLuid(angle_luid);
   if (!adapter)
     return;
-  DXGI_ADAPTER_DESC desc = {};
-  adapter->GetDesc(&desc);
-  char name[128] = {};
-  WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, name, sizeof(name), nullptr, nullptr);
-  TRTCLog("TRTCVideoRendererWindows",
-          std::string("[diag] ANGLE adapter: ") + name +
-              ", LUID=" + std::to_string(desc.AdapterLuid.HighPart) + ":" +
-              std::to_string(static_cast<uint32_t>(desc.AdapterLuid.LowPart)),
-          log_error);
+  LogAdapter("ANGLE adapter", adapter.Get(), view_id);
 }
 
 }  // namespace
@@ -127,19 +123,26 @@ void TRTCVideoRendererWindows::OnRenderVideoFrame(const trtc_video_frame_t* fram
   if (frame_pending_)
     return;
 
-  Microsoft::WRL::ComPtr<ID3D11Device> src_device;
-  tex->GetDevice(&src_device);
-  if (!src_device)
+  Microsoft::WRL::ComPtr<ID3D11Device> sdk_device;
+  tex->GetDevice(&sdk_device);
+  if (!sdk_device)
     return;
 
-  // [diagnostic] Log the adapter of the SDK frame texture device whenever it
-  // changes, so the log shows all three: SDK source / our own / ANGLE.
-  const LUID src_luid = GetAdapterLuid(src_device.Get());
+  // [diagnostic] Log the ANGLE adapter once and the SDK frame-texture adapter
+  // whenever it changes (P1-9).
+  if (!angle_adapter_logged_) {
+    angle_adapter_logged_ = true;
+    LogAngleAdapter(GetViewId());
+  }
+  const LUID src_luid = GetAdapterLuid(sdk_device.Get());
   if (!last_src_luid_valid_ || !SameLuid(src_luid, last_src_luid_)) {
     last_src_luid_ = src_luid;
     last_src_luid_valid_ = true;
-    LogDeviceAdapter(src_device.Get(), "sdk-frame", GetViewId());
+    LogDeviceAdapter(sdk_device.Get(), "sdk-frame adapter", GetViewId());
   }
+
+  if (!EnsureSharedDevice(sdk_device.Get()))
+    return;
 
   D3D11_TEXTURE2D_DESC desc = {};
   tex->GetDesc(&desc);
@@ -150,30 +153,12 @@ void TRTCVideoRendererWindows::OnRenderVideoFrame(const trtc_video_frame_t* fram
             log_error);
     return;
   }
-
-  // Own device is anchored on the ANGLE adapter, so the shared handle we hand
-  // out is always openable by the engine (P1-9).
-  if (!EnsureOwnDevice())
-    return;
   if (!EnsureSharedTexture(static_cast<int>(desc.Width), static_cast<int>(desc.Height), desc.Format,
                            kSharedTextureBindFlags)) {
-    CheckDeviceRemoved();
     return;
   }
 
-  // Dispatch by adapter LUID: same adapter -> reopen the SDK texture on our
-  // device and GPU-GPU copy; cross adapter -> staging readback + upload.
-  bool copied = false;
-  if (SameLuid(src_luid, GetAdapterLuid(device_.Get()))) {
-    copied = CopyViaOpenShared(tex);
-  }
-  if (!copied) {
-    copied = CopyViaStagingReadback(tex, src_device.Get(), static_cast<int>(desc.Width),
-                                    static_cast<int>(desc.Height));
-  }
-  if (!copied)
-    return;
-
+  context_->CopySubresourceRegion(shared_texture_.Get(), 0, 0, 0, 0, tex, 0, nullptr);
   context_->Flush();
 
   width_ = static_cast<int>(frame->width);
@@ -191,10 +176,15 @@ void TRTCVideoRendererWindows::OnRenderVideoPixelFrame(const uint8_t* bgra, int 
   if (frame_pending_)
     return;
 
-  if (!EnsureOwnDevice())
+  // [diagnostic] Log the ANGLE adapter once on the pixel path too (P1-9).
+  if (!angle_adapter_logged_) {
+    angle_adapter_logged_ = true;
+    LogAngleAdapter(GetViewId());
+  }
+
+  if (!EnsureSharedDevice(nullptr))
     return;
   if (!EnsureSharedTexture(width, height, DXGI_FORMAT_B8G8R8A8_UNORM, kSharedTextureBindFlags)) {
-    CheckDeviceRemoved();
     return;
   }
 
@@ -230,119 +220,33 @@ const FlutterDesktopGpuSurfaceDescriptor* TRTCVideoRendererWindows::GetGpuSurfac
   return &gpu_surface_;
 }
 
-bool TRTCVideoRendererWindows::EnsureOwnDevice() {
-  if (device_ && context_)
-    return true;
-
-  const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-  Microsoft::WRL::ComPtr<ID3D11Device> device;
-  Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
-
-  // Preferred: create on the same adapter ANGLE uses, so the legacy shared
-  // handle we hand out is always openable by the engine (P1-9).
-  LUID angle_luid = {};
-  if (liteav::trtc::GetAngleAdapterLuid(&angle_luid)) {
-    Microsoft::WRL::ComPtr<IDXGIAdapter> adapter = FindAdapterByLuid(angle_luid);
-    if (adapter) {
-      D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, flags, nullptr, 0,
-                        D3D11_SDK_VERSION, &device, nullptr, &context);
-    }
-  }
-
-  // Fallback: default hardware adapter (behaves like before), then WARP.
-  if (!device || !context) {
+bool TRTCVideoRendererWindows::EnsureSharedDevice(ID3D11Device* external_device) {
+  if (external_device != nullptr) {
+    if (device_.Get() == external_device)
+      return true;
+    ReleaseSharedTarget();
+    device_ = external_device;
+    device_->GetImmediateContext(&context_);
+  } else if (!device_) {
+    const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+    Microsoft::WRL::ComPtr<ID3D11Device> device;
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
     if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0,
                                  D3D11_SDK_VERSION, &device, nullptr, &context))) {
       D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0,
                         D3D11_SDK_VERSION, &device, nullptr, &context);
     }
-  }
-
-  if (!device || !context) {
-    TRTCLog("TRTCVideoRendererWindows",
-            "D3D11 device creation failed, viewId: " + std::to_string(GetViewId()), log_error);
-    return false;
-  }
-  device_ = device;
-  context_ = context;
-  LogDeviceAdapter(device_.Get(), "own", GetViewId());
-  LogAngleAdapter();
-  return true;
-}
-
-bool TRTCVideoRendererWindows::CopyViaOpenShared(ID3D11Texture2D* source) {
-  Microsoft::WRL::ComPtr<IDXGIResource> resource;
-  if (FAILED(source->QueryInterface(IID_PPV_ARGS(&resource))))
-    return false;
-  HANDLE handle = nullptr;
-  if (FAILED(resource->GetSharedHandle(&handle)) || handle == nullptr)
-    return false;
-
-  Microsoft::WRL::ComPtr<ID3D11Texture2D> opened;
-  if (FAILED(device_->OpenSharedResource(handle, IID_PPV_ARGS(&opened))) || !opened)
-    return false;
-
-  context_->CopySubresourceRegion(shared_texture_.Get(), 0, 0, 0, 0, opened.Get(), 0, nullptr);
-  return true;
-}
-
-bool TRTCVideoRendererWindows::CopyViaStagingReadback(ID3D11Texture2D* source,
-                                                      ID3D11Device* source_device,
-                                                      int width,
-                                                      int height) {
-  // (Re)create the staging texture when the source device or size changed.
-  if (!staging_texture_ || staging_device_.Get() != source_device || staging_width_ != width ||
-      staging_height_ != height) {
-    D3D11_TEXTURE2D_DESC desc = {};
-    desc.Width = static_cast<UINT>(width);
-    desc.Height = static_cast<UINT>(height);
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_STAGING;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> staging;
-    if (FAILED(source_device->CreateTexture2D(&desc, nullptr, &staging)) || !staging)
+    if (!device || !context) {
+      TRTCLog("TRTCVideoRendererWindows",
+              "D3D11 device creation failed (hardware and WARP), viewId: " +
+                  std::to_string(GetViewId()),
+              log_error);
       return false;
-    staging_texture_ = staging;
-    staging_device_ = source_device;
-    staging_width_ = width;
-    staging_height_ = height;
+    }
+    device_ = device;
+    context_ = context;
   }
-
-  Microsoft::WRL::ComPtr<ID3D11DeviceContext> src_context;
-  source_device->GetImmediateContext(&src_context);
-  if (!src_context)
-    return false;
-
-  // Copy GPU -> staging on the source device, wait for it (Map blocks), then
-  // upload the pixels into our shared texture on our own device.
-  src_context->CopyResource(staging_texture_.Get(), source);
-  src_context->Flush();
-
-  D3D11_MAPPED_SUBRESOURCE mapped = {};
-  if (FAILED(src_context->Map(staging_texture_.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
-    return false;
-  context_->UpdateSubresource(shared_texture_.Get(), 0, nullptr, mapped.pData, mapped.RowPitch, 0);
-  src_context->Unmap(staging_texture_.Get(), 0);
-  return true;
-}
-
-void TRTCVideoRendererWindows::CheckDeviceRemoved() {
-  if (!device_)
-    return;
-  const HRESULT reason = device_->GetDeviceRemovedReason();
-  if (reason == S_OK)
-    return;
-  char reason_hex[16] = {};
-  snprintf(reason_hex, sizeof(reason_hex), "0x%08X", static_cast<uint32_t>(reason));
-  TRTCLog("TRTCVideoRendererWindows",
-          std::string("D3D11 device removed, reason=") + reason_hex +
-              ", viewId: " + std::to_string(GetViewId()) + ", recreating next frame",
-          log_error);
-  ReleaseSharedTarget();
+  return context_ != nullptr;
 }
 
 bool TRTCVideoRendererWindows::EnsureSharedTexture(int width,
@@ -408,10 +312,6 @@ void TRTCVideoRendererWindows::ReleaseSharedTexture() {
 
 void TRTCVideoRendererWindows::ReleaseSharedTarget() {
   ReleaseSharedTexture();
-  staging_texture_.Reset();
-  staging_device_.Reset();
-  staging_width_ = 0;
-  staging_height_ = 0;
   context_.Reset();
   device_.Reset();
 }

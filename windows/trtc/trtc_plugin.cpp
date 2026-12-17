@@ -8,10 +8,14 @@
 #include <windows.h>
 
 #include <cassert>
+#include <cinttypes>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "../../lib/native/common/log.h"
+#include "../../lib/native/sdk/trtc_cloud.h"
 #include "trtc_video_renderer.h"
 #include "trtc_video_renderer_manager.h"
 #include "trtc_video_renderer_windows.h"
@@ -19,9 +23,54 @@
 namespace liteav {
 namespace trtc {
 
+// Defined in liteav_plugin.cpp; returns the ANGLE adapter LUID captured at
+// plugin registration, or false when the engine did not expose it.
+bool GetAngleAdapterLuid(LUID* out_luid);
+
 namespace {
 
 TRTCPlugin* g_instance = nullptr;
+
+// Anchors the TRTC SDK on the same adapter ANGLE uses (P1-9): the legacy
+// DXGI shared handle handed to the engine is only openable when the SDK frame
+// texture lives on ANGLE's adapter. Done once at plugin attach:
+// trtc_cloud_get_instance returns the process-wide shared instance (the same
+// handle Dart later receives from createMainInstance), and every D3D11 device
+// the SDK creates afterwards (decoder / preprocessor / encoder) lands on the
+// preferred adapter; the SDK custom renderer also transfers frames to the
+// preferred adapter per frame for sources it cannot steer (e.g. WGC capture).
+void SetPreferredAdapterLuidOnce() {
+  static bool s_done = false;
+  if (s_done)
+    return;
+  LUID luid = {};
+  if (!GetAngleAdapterLuid(&luid))
+    return;
+  s_done = true;
+
+  trtc_cloud instance = trtc_cloud_get_instance(nullptr);
+  if (instance == nullptr) {
+    TRTCLog("TRTCPlugin", "set preferred adapter luid failed: no instance", log_error);
+    return;
+  }
+
+  // Same packing as LUID_TO_INT64 in the SDK: (HighPart << 32) | LowPart.
+  const int64_t packed = (static_cast<int64_t>(luid.HighPart) << 32) | luid.LowPart;
+  // Pass the values as strings on purpose: the SDK's setPrivateConfig parses
+  // numeric JSON values via DictionaryValue::GetInteger (int32), and numbers
+  // beyond int32 are stored as double by the JSON reader, so the config would
+  // be silently skipped (or truncated) for a LUID with a nonzero HighPart.
+  // The string form goes through base::StringToInt64 and is exact.
+  char json[256] = {};
+  snprintf(json, sizeof(json),
+           "{\"api\":\"setPrivateConfig\",\"params\":{\"configs\":[{\"key\":"
+           "\"Liteav.Video.windows.preferred.adapter.luid\",\"default\":\"0\",\"value\":\"%" PRId64
+           "\"}]}}",
+           packed);
+  const char* ret = trtc_cloud_call_experimental_api(instance, json);
+  TRTCLog("TRTCPlugin", std::string("set preferred adapter luid: ") + std::to_string(packed) +
+                            ", ret: " + (ret != nullptr ? ret : "null"));
+}
 
 void OnGpuSurfaceReleased(void* context) {
   delete static_cast<std::shared_ptr<TRTCVideoRenderer>*>(context);
@@ -110,6 +159,7 @@ std::string TRTCPlugin::GetPluginName() {
 
 void TRTCPlugin::OnAttachedToEngine(flutter::BinaryMessenger*) {
   g_instance = this;
+  SetPreferredAdapterLuidOnce();
 }
 
 void TRTCPlugin::OnDetachedFromEngine() {

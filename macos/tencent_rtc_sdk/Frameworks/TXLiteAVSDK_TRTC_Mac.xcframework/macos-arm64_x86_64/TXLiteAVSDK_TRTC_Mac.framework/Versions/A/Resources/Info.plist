@@ -15,7 +15,7 @@
 	<key>CFBundlePackageType</key>
 	<string>FMWK</string>
 	<key>CFBundleShortVersionString</key>
-	<string>13.6.1873</string>
+	<string>13.6.21667</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
@@ -23,13 +23,13 @@
 	<key>DTCompiler</key>
 	<string>com.apple.compilers.llvm.clang.1_0</string>
 	<key>DTSDKBuild</key>
-	<string>13.3</string>
+	<string>15.2</string>
 	<key>DTSDKName</key>
-	<string>macosx13.3</string>
+	<string>macosx15.2</string>
 	<key>DTXcode</key>
-	<string>1430</string>
+	<string>1620</string>
 	<key>DTXcodeBuild</key>
-	<string>14E222b</string>
+	<string>16C5032a</string>
 	<key>NSPrincipalClass</key>
 	<string></string>
 </dict>

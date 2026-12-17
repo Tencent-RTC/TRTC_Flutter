@@ -26,7 +26,7 @@ import 'package:api_example/pages/advance_more/audio_effect_manager/music_effect
 import 'package:api_example/pages/advance_more/audio_effect_manager/voice_effect/voice_effect_prepare_page.dart';
 import 'package:api_example/pages/advance_more/screen_share/screen_share_prepare_page.dart';
 import 'package:api_example/pages/advance_more/custom_audio_capture/custom_audio_capture_prepare_page.dart';
-import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
+import 'package:tencent_rtc_sdk/trtc_cloud.dart';
 
 class RouterInfo {
   Icon icon;

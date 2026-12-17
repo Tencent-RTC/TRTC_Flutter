@@ -17,7 +17,7 @@
 // ignore_for_file: slash_for_doc_comments
 
 import 'dart:convert';
-import 'dart:io';
+import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 
 class GenerateTestUserSig {
@@ -86,7 +86,7 @@ class GenerateTestUserSig {
     );
     sigDoc['TLS.sig'] = sig;
     String jsonStr = json.encode(sigDoc);
-    List<int> compress = zlib.encode(utf8.encode(jsonStr));
+    List<int> compress = ZLibEncoder().encode(utf8.encode(jsonStr));
     return _escape(content: base64.encode(compress));
   }
 
