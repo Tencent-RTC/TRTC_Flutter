@@ -7,8 +7,10 @@
 
 #if __has_include(<TXLiteAVSDK_Professional/TXLiteAVSDK.h>)
 #import <TXLiteAVSDK_Professional/TXLiteAVSDK.h>
+#elif __has_include(<TXLiteAVSDK_TRTC/TXLiteAVSDK.h>)
+#import <TXLiteAVSDK_TRTC/TXLiteAVSDK.h>
 #else
-#import <TXLiteAVSDK_Professional_Player_Premium/TXLiteAVSDK.h>
+#error "TRTCReplayKitPlugin requires one of TXLiteAVSDK_Professional or TXLiteAVSDK_TRTC"
 #endif
 
 static NSString *const kTRTCReplayKitNamespace NS_ASSUME_NONNULL_BEGIN = @"trtc";
