@@ -7,7 +7,7 @@
 #import <TargetConditionals.h>
 
 #if !TARGET_OS_OSX && (__has_include(<TXLiteAVSDK_Professional/TXLiteAVSDK.h>) ||             \
-     __has_include(<TXLiteAVSDK_Professional_Player_Premium/TXLiteAVSDK.h>))
+    __has_include(<TXLiteAVSDK_TRTC/TXLiteAVSDK.h>))
 #define TRTC_HAS_REPLAYKIT_SUBPLUGIN 1
 #else
 #define TRTC_HAS_REPLAYKIT_SUBPLUGIN 0
