@@ -26,6 +26,8 @@ list(APPEND PLUGIN_SOURCES
 
 list(APPEND PLUGIN_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/renderer/trtc_video_renderer.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/renderer/trtc_video_stream.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/renderer/trtc_video_stream_manager.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../lib/native/renderer/trtc_video_renderer_manager.cpp"
   "trtc/trtc_video_renderer_windows.cpp"
 )

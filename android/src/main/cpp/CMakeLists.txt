@@ -8,6 +8,8 @@ add_library(tencent_rtc_sdk_plugin SHARED
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../lib/native/event_dispatcher/trtc/ai_transcriber_manager_event_dispatcher.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../lib/native/event_dispatcher/trtc/audio_effect_manager_event_dispatcher.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../lib/native/renderer/trtc_video_renderer.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../../../lib/native/renderer/trtc_video_stream.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../../../lib/native/renderer/trtc_video_stream_manager.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../lib/native/renderer/trtc_video_renderer_manager.cpp
   trtc_video_renderer_android.cpp
   trtc_android_jni.cpp

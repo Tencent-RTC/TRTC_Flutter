@@ -25,7 +25,11 @@ bool ClearPendingException(JNIEnv* env) {
   return true;
 }
 
-void AndroidRenderEventCallback(int64_t view_id, int width, int height, int fill_mode) {
+void AndroidRenderEventCallback(void* plugin_ref,
+                                int64_t view_id,
+                                int width,
+                                int height,
+                                int fill_mode) {
   if (g_vm == nullptr || g_trtc_plugin_class == nullptr || g_on_render_event_method == nullptr) {
     return;
   }
@@ -36,13 +40,32 @@ void AndroidRenderEventCallback(int64_t view_id, int width, int height, int fill
       return;
     attached = true;
   }
-  env->CallStaticVoidMethod(g_trtc_plugin_class, g_on_render_event_method,
+  env->CallStaticVoidMethod(g_trtc_plugin_class, g_on_render_event_method, plugin_ref,
                             static_cast<jlong>(view_id), static_cast<jint>(width),
                             static_cast<jint>(height), static_cast<jint>(fill_mode));
   if (ClearPendingException(env)) {
     TRTCLog("VideoRenderer",
             "onNativeRenderEvent threw exception, viewId: " + std::to_string(view_id), log_error);
   }
+  if (attached)
+    g_vm->DetachCurrentThread();
+}
+
+void ReleasePluginRef(void* plugin_ref) {
+  if (plugin_ref == nullptr)
+    return;
+  if (g_vm == nullptr) {
+    TRTCLog("VideoRenderer", "ReleasePluginRef fail, g_vm is null", log_error);
+    return;
+  }
+  JNIEnv* env = nullptr;
+  bool attached = false;
+  if (g_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+    if (g_vm->AttachCurrentThread(&env, nullptr) != JNI_OK)
+      return;
+    attached = true;
+  }
+  env->DeleteGlobalRef(static_cast<jobject>(plugin_ref));
   if (attached)
     g_vm->DetachCurrentThread();
 }
@@ -54,7 +77,8 @@ void InitVideoRenderer(JNIEnv* env) {
     TRTCLog("VideoRenderer", "JNI_OnLoad fail, VideoRenderer class not found", log_error);
     return;
   }
-  jmethodID method = env->GetStaticMethodID(local, "onNativeRenderEvent", "(JIII)V");
+  jmethodID method = env->GetStaticMethodID(local, "onNativeRenderEvent",
+                                            "(Lcom/tencent/trtcplugin/TRTCPlugin;JIII)V");
   if (method == nullptr) {
     ClearPendingException(env);
     env->DeleteLocalRef(local);
@@ -100,17 +124,15 @@ Java_com_tencent_trtcplugin_platformview_TRTCPlatformView_nativeReleaseViewHandl
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_tencent_trtcplugin_TRTCPlugin_nativeBindVideoStream(JNIEnv* env,
-                                                             jobject /*thiz*/,
-                                                             jobject surface,
-                                                             jlong viewId,
-                                                             jstring userId,
-                                                             jint streamType,
-                                                             jlong trtcCloud) {
+Java_com_tencent_trtcplugin_TRTCPlugin_nativeCreateVideoRenderer(JNIEnv* env,
+                                                                 jobject thiz,
+                                                                 jobject surface,
+                                                                 jlong viewId) {
   ANativeWindow* window = ANativeWindow_fromSurface(env, surface);
   if (!window) {
     TRTCLog("VideoRenderer",
-            "bindView fail, ANativeWindow_fromSurface failed, viewId: " + std::to_string(viewId),
+            "createVideoRenderer fail, ANativeWindow_fromSurface failed, viewId: " +
+                std::to_string(viewId),
             log_error);
     return JNI_FALSE;
   }
@@ -118,64 +140,34 @@ Java_com_tencent_trtcplugin_TRTCPlugin_nativeBindVideoStream(JNIEnv* env,
   auto video_renderer = TRTCVideoRendererAndroid::CreateVideoRenderer(static_cast<int64_t>(viewId));
   if (!video_renderer) {
     ANativeWindow_release(window);
-    TRTCLog("VideoRenderer",
-            "bindView fail, create video render failed, viewId: " + std::to_string(viewId),
+    TRTCLog("VideoRenderer", "createVideoRenderer fail, viewId: " + std::to_string(viewId),
             log_error);
     return JNI_FALSE;
   }
 
   video_renderer->SetRenderWindow(window);
-  video_renderer->SetRenderEventCallback(&AndroidRenderEventCallback);
+  video_renderer->SetRenderEventCallback(env->NewGlobalRef(thiz), &AndroidRenderEventCallback,
+                                         &ReleasePluginRef);
   ANativeWindow_release(window);
-
-  const char* uid = userId != nullptr ? env->GetStringUTFChars(userId, nullptr) : nullptr;
-  trtc_cloud instance = reinterpret_cast<trtc_cloud>(trtcCloud);
-
-  const bool ok = TRTCVideoRendererManager::GetInstance().BindVideoStreamToRenderer(
-      instance, std::string(uid ? uid : ""), static_cast<int>(streamType), video_renderer);
-
-  if (uid != nullptr)
-    env->ReleaseStringUTFChars(userId, uid);
-  return ok ? JNI_TRUE : JNI_FALSE;
+  TRTCVideoRendererManager::GetInstance().RegisterVideoRenderer(static_cast<int64_t>(viewId),
+                                                                video_renderer);
+  return JNI_TRUE;
 }
 
 JNIEXPORT void JNICALL
-Java_com_tencent_trtcplugin_TRTCPlugin_nativeUnbindVideoStreamWithRenderer(JNIEnv* env,
-                                                                           jobject /*thiz*/,
-                                                                           jstring userId,
-                                                                           jint streamType,
-                                                                           jlong trtcCloud) {
-  const char* uid = userId != nullptr ? env->GetStringUTFChars(userId, nullptr) : nullptr;
-  trtc_cloud instance = reinterpret_cast<trtc_cloud>(trtcCloud);
-  TRTCVideoRendererManager::GetInstance().UnbindVideoStreamWithRenderer(
-      instance, std::string(uid ? uid : ""), static_cast<int>(streamType));
-  if (uid != nullptr)
-    env->ReleaseStringUTFChars(userId, uid);
+Java_com_tencent_trtcplugin_TRTCPlugin_nativeRemoveVideoRenderer(JNIEnv* /*env*/,
+                                                                 jobject /*thiz*/,
+                                                                 jlong viewId) {
+  TRTCVideoRendererManager::GetInstance().RemoveVideoRenderer(static_cast<int64_t>(viewId));
 }
 
-JNIEXPORT void JNICALL Java_com_tencent_trtcplugin_TRTCPlugin_nativeSetFillMode(JNIEnv* env,
-                                                                                jobject /*thiz*/,
-                                                                                jstring userId,
-                                                                                jint streamType,
-                                                                                jlong trtcCloud,
-                                                                                jint fillMode) {
-  const char* uid = userId != nullptr ? env->GetStringUTFChars(userId, nullptr) : nullptr;
-  trtc_cloud instance = reinterpret_cast<trtc_cloud>(trtcCloud);
-  auto video_renderer = TRTCVideoRendererManager::GetInstance().GetVideoRendererByRenderKey(
-      instance, std::string(uid ? uid : ""), static_cast<int>(streamType));
-  if (video_renderer) {
-    video_renderer->SetFillMode(static_cast<int>(fillMode));
-  }
-  if (uid != nullptr)
-    env->ReleaseStringUTFChars(userId, uid);
-}
-
-JNIEXPORT void JNICALL
-Java_com_tencent_trtcplugin_TRTCPlugin_nativeUnbindVideoStreamByViewId(JNIEnv* /*env*/,
-                                                                       jobject /*thiz*/,
-                                                                       jlong viewId) {
-  TRTCVideoRendererManager::GetInstance().UnbindVideoStreamWithRenderer(
-      static_cast<int64_t>(viewId));
+JNIEXPORT void JNICALL Java_com_tencent_trtcplugin_TRTCPlugin_nativeWriteLog(JNIEnv* env,
+                                                                             jclass /*clazz*/,
+                                                                             jstring message) {
+  const char* text = message != nullptr ? env->GetStringUTFChars(message, nullptr) : nullptr;
+  TRTCLog("TRTCVideoRenderer", text != nullptr ? text : "", log_info);
+  if (text != nullptr)
+    env->ReleaseStringUTFChars(message, text);
 }
 
 JNIEXPORT void JNICALL Java_com_tencent_trtcplugin_TRTCPlugin_nativeUpdateSurface(JNIEnv* env,

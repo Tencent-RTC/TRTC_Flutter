@@ -17,7 +17,7 @@
 
 #include "../../common/sdk_symbol.h"
 #include "../../dart_api_dl/dart_api_dl.h"
-#include "../../renderer/trtc_video_renderer_manager.h"
+#include "../../renderer/trtc_video_stream_manager.h"
 #include "../../sdk/trtc_cloud_callback.h"
 #include "../../sdk/tx_device_manager.h"
 #include "../event_dispatcher_common.h"
@@ -143,6 +143,25 @@ std::string Base64Encode(const uint8_t* data, size_t len) {
   return out;
 }
 
+std::string ExtractArrayFromWrapper(const char* json) {
+  if (json == nullptr)
+    return "[]";
+  const char* open = strchr(json, '[');
+  if (open == nullptr)
+    return "[]";
+  int depth = 0;
+  for (const char* p = open; *p != '\0'; ++p) {
+    if (*p == '[') {
+      ++depth;
+    } else if (*p == ']') {
+      --depth;
+      if (depth == 0)
+        return std::string(open, static_cast<size_t>(p - open) + 1);
+    }
+  }
+  return "[]";
+}
+
 class JsonBuilder {
  public:
   explicit JsonBuilder(const char* type) {
@@ -178,6 +197,14 @@ class JsonBuilder {
     json_ += key;
     json_ += "\":";
     json_ += (raw_json && raw_json[0] != '\0') ? raw_json : "[]";
+  }
+
+  void AddRawArray(const char* key, const char* wrapped_json) {
+    AddComma();
+    json_ += "\"";
+    json_ += key;
+    json_ += "\":";
+    json_ += ExtractArrayFromWrapper(wrapped_json);
   }
   void AddBase64(const char* key, const uint8_t* data, uint32_t size) {
     AddComma();
@@ -387,7 +414,7 @@ void OnNetworkQuality(trtc_cloud instance,
                       const void*) {
   JsonBuilder b("onNetworkQuality");
   b.AddRaw("localQuality", local_quality);
-  b.AddRaw("remoteQuality", remote_quality);
+  b.AddRawArray("remoteQuality", remote_quality);
   PostJsonToDart(GetSendPort(instance), b.Finish());
 }
 
@@ -443,7 +470,7 @@ void OnUserVoiceVolume(trtc_cloud instance,
                        uint32_t total_volume,
                        const void*) {
   JsonBuilder b("onUserVoiceVolume");
-  b.AddRaw("userVolumes", user_volumes);
+  b.AddRawArray("userVolumes", user_volumes);
   b.AddInt("totalVolume", total_volume);
   PostJsonToDart(GetSendPort(instance), b.Finish());
 }
@@ -701,6 +728,16 @@ void OnSnapshotComplete(trtc_cloud instance,
   PostJsonToDart(GetSendPort(instance), b.Finish());
 }
 
+void OnExperimentalEvent(trtc_cloud instance,
+                         const char* event_name,
+                         const char* params,
+                         const void*) {
+  JsonBuilder b("onExperimentalEvent");
+  b.AddString("eventName", event_name);
+  b.AddString("params", params);
+  PostJsonToDart(GetSendPort(instance), b.Finish());
+}
+
 }  // namespace
 
 intptr_t TRTCInitDartApiDL(void* data) {
@@ -834,6 +871,8 @@ void TRTCRegisterObserver(int64_t send_port, trtc_cloud instance) {
                 nullptr);
 
   TRTC_SDK_CALL(trtc_cloud_set_on_snapshot_complete_handler, instance, OnSnapshotComplete, nullptr);
+  TRTC_SDK_CALL(trtc_cloud_set_on_experimental_event_handler, instance, OnExperimentalEvent,
+                nullptr);
 }
 
 void TRTCUnRegisterObserver(trtc_cloud instance) {
@@ -908,6 +947,7 @@ void TRTCUnRegisterObserver(trtc_cloud instance) {
   TRTC_SDK_CALL(trtc_cloud_set_on_local_record_complete_handler, instance, nullptr, nullptr);
 
   TRTC_SDK_CALL(trtc_cloud_set_on_snapshot_complete_handler, instance, nullptr, nullptr);
+  TRTC_SDK_CALL(trtc_cloud_set_on_experimental_event_handler, instance, nullptr, nullptr);
 
   trtc_event_dispatcher_common::UnbindPort(kTRTCEventTypeCloud, instance,
                                            trtc_event_dispatcher_common::kUnbindAnyPort);
@@ -942,11 +982,48 @@ void TRTCReleaseCloudCallback(trtc_cloud instance) {
 #endif
 }
 
-void TRTCDetachInstanceTextures(trtc_cloud instance) {
+void TRTCUnbindVideoStreams(trtc_cloud instance) {
 #if defined(__OHOS__)
   (void)instance;
 #else
-  TRTCVideoRendererManager::GetInstance().UnbindVideoStreamWithRenderer(instance);
+  TRTCVideoStreamManager::GetInstance().UnbindVideoStreams(instance);
+#endif
+}
+
+int32_t TRTCBindVideoStream(trtc_cloud instance,
+                            const char* user_id,
+                            int stream_type,
+                            int64_t view_id) {
+#if defined(__OHOS__)
+  return 0;
+#else
+  return TRTCVideoStreamManager::GetInstance().BindVideoStream(instance, user_id ? user_id : "",
+                                                               stream_type, view_id)
+             ? 1
+             : 0;
+#endif
+}
+
+void TRTCUnbindVideoStream(trtc_cloud instance, const char* user_id, int stream_type) {
+#if !defined(__OHOS__)
+  TRTCVideoStreamManager::GetInstance().UnbindVideoStream(instance, user_id ? user_id : "",
+                                                          stream_type);
+#endif
+}
+
+void TRTCUnbindVideoStreamByViewId(int64_t view_id) {
+#if !defined(__OHOS__)
+  TRTCVideoStreamManager::GetInstance().UnbindVideoStreamByViewId(view_id);
+#endif
+}
+
+void TRTCSetVideoRenderFillMode(trtc_cloud instance,
+                                const char* user_id,
+                                int stream_type,
+                                int fill_mode) {
+#if !defined(__OHOS__)
+  TRTCVideoStreamManager::GetInstance().SetFillMode(instance, user_id ? user_id : "", stream_type,
+                                                    fill_mode);
 #endif
 }
 

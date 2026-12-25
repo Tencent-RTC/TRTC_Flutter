@@ -86,7 +86,7 @@ class TRTCCloudListener {
   ///
   /// - **Parameters:**
   ///   - **errCode(int)**:
-  ///     - Error code. `ERR_NULL` indicates a successful switch.
+  ///     - Error code. `TXLiteAVError.errNull` indicates a successful switch.
   ///       For more information, please see [Error Codes](https://intl.cloud.tencent.com/document/product/647/35135).
   ///   - **errMsg(String)**:
   ///     - Error message.
@@ -101,7 +101,7 @@ class TRTCCloudListener {
   ///
   /// - **Parameters:**
   ///   - **errCode(int)**:
-  ///     - Error code. `ERR_NULL` indicates a successful switch.
+  ///     - Error code. `TXLiteAVError.errNull` indicates a successful switch.
   ///       For more information, please see [Error Codes](https://intl.cloud.tencent.com/document/product/647/35124).
   ///   - **errMsg(String)**:
   ///     - Error message.
@@ -121,7 +121,7 @@ class TRTCCloudListener {
   ///
   /// - **Parameters:**
   ///   - **errCode(int)**:
-  ///     - Error code. `ERR_NULL` indicates that cross-room connection is
+  ///     - Error code. `TXLiteAVError.errNull` indicates that cross-room connection is
   ///       established successfully. For more information, please see
   ///       [Error Codes](https://intl.cloud.tencent.com/document/product/647/35135).
   ///   - **errMsg(String)**:
@@ -572,7 +572,7 @@ class TRTCCloudListener {
   ///
   /// - **Parameters:**
   ///   - **errCode(int)**:
-  ///     - If it is `ERR_NULL`, system audio capturing is enabled successfully.
+  ///     - If it is `TXLiteAVError.errNull`, system audio capturing is enabled successfully.
   ///       Otherwise, it is not.
   final void Function(int errCode)? onSystemAudioLoopbackError;
 
@@ -916,6 +916,13 @@ class TRTCCloudListener {
   final void Function(String userId, String path, int errCode, String errMsg)?
       onSnapshotComplete;
 
+  /// Experimental event callback.
+  ///
+  /// - **Parameters:**
+  ///   - **eventName(String)**: Event name.
+  ///   - **params(String)**: Event parameters in JSON format.
+  final void Function(String eventName, String params)? onExperimentalEvent;
+
   TRTCCloudListener({
     this.onError,
     this.onWarning,
@@ -969,6 +976,7 @@ class TRTCCloudListener {
     this.onLocalRecordFragment,
     this.onLocalRecordComplete,
     this.onSnapshotComplete,
+    this.onExperimentalEvent,
   });
 }
 

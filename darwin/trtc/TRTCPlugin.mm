@@ -14,10 +14,9 @@ NS_ASSUME_NONNULL_BEGIN
 static NSString *const kTRTCPluginNamespace = @"trtcPlugin";
 
 static NSString *const kMethodCreateTexture = @"trtcPlugin.createTexture";
-static NSString *const kMethodBindVideoStream = @"trtcPlugin.bindVideoStream";
-static NSString *const kMethodUnbindVideoStream = @"trtcPlugin.unbindVideoStream";
-static NSString *const kMethodSetFillMode = @"trtcPlugin.setFillMode";
+static NSString *const kMethodCreateVideoRenderer = @"trtcPlugin.createVideoRenderer";
 static NSString *const kMethodDestroyTexture = @"trtcPlugin.destroyTexture";
+static NSString *const kMethodDestroyVideoRenderer = @"trtcPlugin.destroyVideoRenderer";
 static NSString *const kMethodHandleSnapshotPath = @"trtcPlugin.handleSnapshotPath";
 static NSString *const kMethodEnableVideoProcessByNative = @"trtcPlugin.enableVideoProcessByNative";
 
@@ -92,18 +91,6 @@ static NSString *trtcDefaultSnapshotDirectory(void) {
 
 - (void)onAttachedToEngine:(NSObject<FlutterPluginRegistrar> *)registrar {
   self.textureManager = [[TextureManager alloc] initWithTextureRegistry:[registrar textures]];
-
-  __weak __typeof__(self) weakSelf = self;
-  [TRTCNativeBridge
-      setRenderEventHandler:^(int64_t viewId, int32_t width, int32_t height, int32_t fillMode) {
-        [weakSelf.eventBus post:@{
-          @"type" : kTRTCPluginNamespace,
-          @"viewId" : @(viewId),
-          @"width" : @(width),
-          @"height" : @(height),
-          @"fillMode" : @(fillMode),
-        }];
-      }];
 }
 
 - (void)handleMethod:(FlutterMethodCall *)call result:(FlutterResult)result {
@@ -113,14 +100,12 @@ static NSString *trtcDefaultSnapshotDirectory(void) {
 
   if ([call.method isEqualToString:kMethodCreateTexture]) {
     [self handleCreateTextureWithResult:result];
-  } else if ([call.method isEqualToString:kMethodBindVideoStream]) {
-    [self handleBindVideoStreamWithArguments:args result:result];
-  } else if ([call.method isEqualToString:kMethodUnbindVideoStream]) {
-    [self handleUnbindVideoStreamWithArguments:args result:result];
-  } else if ([call.method isEqualToString:kMethodSetFillMode]) {
-    [self handleSetFillModeWithArguments:args result:result];
+  } else if ([call.method isEqualToString:kMethodCreateVideoRenderer]) {
+    [self handleCreateVideoRendererWithArguments:args result:result];
   } else if ([call.method isEqualToString:kMethodDestroyTexture]) {
     [self handleDestroyTextureWithArguments:args result:result];
+  } else if ([call.method isEqualToString:kMethodDestroyVideoRenderer]) {
+    [self handleDestroyVideoRendererWithArguments:args result:result];
   } else if ([call.method isEqualToString:kMethodHandleSnapshotPath]) {
     [self handleSnapshotPath:args result:result];
   } else if ([call.method isEqualToString:kMethodEnableVideoProcessByNative]) {
@@ -145,57 +130,30 @@ static NSString *trtcDefaultSnapshotDirectory(void) {
   result(@{@"textureId" : @(textureId)});
 }
 
-- (void)handleBindVideoStreamWithArguments:(nullable NSDictionary<NSString *, id> *)args
-                                    result:(FlutterResult)result {
+- (void)handleCreateVideoRendererWithArguments:(nullable NSDictionary<NSString *, id> *)args
+                                        result:(FlutterResult)result {
   NSNumber *textureIdValue = trtcNumberValue(args[@"textureId"]);
-  NSNumber *trtcCloudValue = trtcNumberValue(args[@"trtcCloud"]);
-  if (!textureIdValue || !trtcCloudValue || trtcCloudValue.unsignedLongLongValue == 0 ||
-      ![self.textureManager getEntry:textureIdValue.longLongValue]) {
+  if (!textureIdValue || ![self.textureManager getEntry:textureIdValue.longLongValue]) {
     result(trtcBadArgumentsError());
     return;
   }
 
   const int64_t textureId = textureIdValue.longLongValue;
   __weak __typeof__(self) weakSelf = self;
-  BOOL ok = [TRTCNativeBridge
-      bindVideoStreamToRenderer:textureId
-                       instance:(uintptr_t)trtcCloudValue.unsignedLongLongValue
-                         userId:trtcStringValue(args[@"userId"])
-                     streamType:trtcInt32Value(trtcNumberValue(args[@"streamType"]))
-                 frameAvailable:^{
-                   [weakSelf.textureManager notifyFrameAvailable:textureId];
-                 }];
+  BOOL ok = [TRTCNativeBridge createVideoRenderer:textureId
+      frameAvailable:^{
+        [weakSelf.textureManager notifyFrameAvailable:textureId];
+      }
+      renderEventHandler:^(int64_t viewId, int32_t width, int32_t height, int32_t fillMode) {
+        [weakSelf.eventBus post:@{
+          @"type" : kTRTCPluginNamespace,
+          @"viewId" : @(viewId),
+          @"width" : @(width),
+          @"height" : @(height),
+          @"fillMode" : @(fillMode),
+        }];
+      }];
   result(@(ok));
-}
-
-- (void)handleUnbindVideoStreamWithArguments:(nullable NSDictionary<NSString *, id> *)args
-                                      result:(FlutterResult)result {
-  NSNumber *trtcCloudValue = trtcNumberValue(args[@"trtcCloud"]);
-  if (!trtcCloudValue) {
-    result(trtcBadArgumentsError());
-    return;
-  }
-
-  [TRTCNativeBridge
-      unbindVideoStreamWithRenderer:(uintptr_t)trtcCloudValue.unsignedLongLongValue
-                             userId:trtcStringValue(args[@"userId"])
-                         streamType:trtcInt32Value(trtcNumberValue(args[@"streamType"]))];
-  result(@YES);
-}
-
-- (void)handleSetFillModeWithArguments:(nullable NSDictionary<NSString *, id> *)args
-                                result:(FlutterResult)result {
-  NSNumber *trtcCloudValue = trtcNumberValue(args[@"trtcCloud"]);
-  if (!trtcCloudValue) {
-    result(trtcBadArgumentsError());
-    return;
-  }
-
-  [TRTCNativeBridge setFillMode:(uintptr_t)trtcCloudValue.unsignedLongLongValue
-                         userId:trtcStringValue(args[@"userId"])
-                     streamType:trtcInt32Value(trtcNumberValue(args[@"streamType"]))
-                       fillMode:trtcInt32Value(trtcNumberValue(args[@"fillMode"]))];
-  result(@YES);
 }
 
 - (void)handleDestroyTextureWithArguments:(nullable NSDictionary<NSString *, id> *)args
@@ -207,13 +165,22 @@ static NSString *trtcDefaultSnapshotDirectory(void) {
   }
 
   const int64_t textureId = textureIdValue.longLongValue;
-  if (![self.textureManager getEntry:textureId]) {
-    result(@YES);
+  if ([self.textureManager getEntry:textureId]) {
+    [self.textureManager destroyTexture:textureId];
+  }
+  result(@YES);
+}
+
+- (void)handleDestroyVideoRendererWithArguments:(nullable NSDictionary<NSString *, id> *)args
+                                         result:(FlutterResult)result {
+  NSNumber *textureIdValue = trtcNumberValue(args[@"textureId"]);
+  if (!textureIdValue) {
+    result(trtcBadArgumentsError());
     return;
   }
 
-  [TRTCNativeBridge destroyTexture:textureId];
-  [self.textureManager destroyTexture:textureId];
+  const int64_t textureId = textureIdValue.longLongValue;
+  [TRTCNativeBridge destroyVideoRenderer:textureId];
   result(@YES);
 }
 

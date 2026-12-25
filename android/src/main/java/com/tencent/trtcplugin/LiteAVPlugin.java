@@ -9,6 +9,7 @@ import com.tencent.trtcplugin.platformview.VideoPlatformViewFactory;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin;
 import io.flutter.plugin.common.BinaryMessenger;
@@ -26,6 +27,8 @@ public class LiteAVPlugin implements FlutterPlugin, MethodCallHandler {
 
     private static final String METHOD_ON_DETACHED_FROM_ENGINE = "onDetachedFromEngine";
 
+    private static final String METHOD_INITIALIZE = "initialize";
+
     private static final char NAMESPACE_SEPARATOR = '.';
 
     static {
@@ -37,6 +40,10 @@ public class LiteAVPlugin implements FlutterPlugin, MethodCallHandler {
 
     private MethodChannel mainMethodChannel;
     private FlutterEventBus mainEventBus;
+
+    private boolean isSharedInstanceUsed;
+
+    private static final AtomicInteger sSharedInstanceUsedCount = new AtomicInteger(0);
 
     @Override
     public void onAttachedToEngine(@NonNull FlutterPlugin.FlutterPluginBinding binding) {
@@ -71,6 +78,15 @@ public class LiteAVPlugin implements FlutterPlugin, MethodCallHandler {
             return;
         }
 
+        if (METHOD_INITIALIZE.equals(method)) {
+            if (!isSharedInstanceUsed) {
+                isSharedInstanceUsed = true;
+                sSharedInstanceUsedCount.incrementAndGet();
+            }
+            result.success(null);
+            return;
+        }
+
         int sep = method.indexOf(NAMESPACE_SEPARATOR);
         if (sep > 0) {
             BasePlugin subPlugin = subPlugins.get(method.substring(0, sep));
@@ -86,7 +102,12 @@ public class LiteAVPlugin implements FlutterPlugin, MethodCallHandler {
     @Override
     public void onDetachedFromEngine(@NonNull FlutterPlugin.FlutterPluginBinding binding) {
         detachAndCleanup();
-        notifyEngineDetached();
+        if (isSharedInstanceUsed) {
+            isSharedInstanceUsed = false;
+            if (sSharedInstanceUsedCount.decrementAndGet() <= 0) {
+                notifyEngineDetached();
+            }
+        }
     }
 
     private void notifyEngineDetached() {

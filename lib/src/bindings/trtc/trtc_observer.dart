@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'package:ffi/ffi.dart';
 import 'trtc_observer_ffi.dart';
 
 final TRTCObserverFFIBindings _bindings = TRTCObserverFFIBindings.instance;
@@ -56,8 +57,41 @@ class TRTCObserver {
     _bindings.releaseCloudCallback(_handle);
   }
 
-  void detachInstanceTextures() {
-    _bindings.detachInstanceTextures(_handle);
+  void unbindVideoStreams() {
+    _bindings.unbindVideoStreams(_handle);
+  }
+
+  bool bindVideoStream(String? userId, int streamType, int viewId) {
+    final nativeUserId = _toNativeUserId(userId);
+    try {
+      return _bindings.bindVideoStream(_handle, nativeUserId, streamType, viewId) != 0;
+    } finally {
+      calloc.free(nativeUserId);
+    }
+  }
+
+  void unbindVideoStream(String? userId, int streamType) {
+    final nativeUserId = _toNativeUserId(userId);
+    try {
+      _bindings.unbindVideoStream(_handle, nativeUserId, streamType);
+    } finally {
+      calloc.free(nativeUserId);
+    }
+  }
+
+  void setVideoRenderFillMode(String? userId, int streamType, int fillMode) {
+    final nativeUserId = _toNativeUserId(userId);
+    try {
+      _bindings.setVideoRenderFillMode(_handle, nativeUserId, streamType, fillMode);
+    } finally {
+      calloc.free(nativeUserId);
+    }
+  }
+
+  static ffi.Pointer<ffi.Char> _toNativeUserId(String? userId) {
+    return userId == null
+        ? ffi.nullptr.cast<ffi.Char>()
+        : userId.toNativeUtf8().cast<ffi.Char>();
   }
 }
 

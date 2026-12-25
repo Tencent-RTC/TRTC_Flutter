@@ -97,10 +97,19 @@ class TRTCCloudNative {
     }
   }
 
+  bool bindVideoStream(int viewId, String? userId, int streamType) =>
+      _observer.bindVideoStream(userId, streamType, viewId);
+
+  void unbindVideoStream(String? userId, int streamType) =>
+      _observer.unbindVideoStream(userId, streamType);
+
+  void setVideoRenderFillMode(String? userId, int streamType, int fillMode) =>
+      _observer.setVideoRenderFillMode(userId, streamType, fillMode);
+
   void destroyInstance() {
     final handle = _handle;
     try {
-      _observer.detachInstanceTextures();
+      _observer.unbindVideoStreams();
       _disposeLogCallback();
       _disposeAudioFrameCallback();
       _bindings.destroyInstance(handle);
@@ -119,7 +128,7 @@ class TRTCCloudNative {
   void destroySubCloud(TRTCCloudNative subCloud) {
     final subHandle = subCloud._handle;
     try {
-      subCloud._observer.detachInstanceTextures();
+      subCloud._observer.unbindVideoStreams();
       subCloud._disposeLogCallback();
       subCloud._disposeAudioFrameCallback();
       _bindings.destroySubCloud(_handle, subHandle);
@@ -397,7 +406,11 @@ class TRTCCloudNative {
     }
   }
 
-  void setVideoMuteImage(Uint8List bgra, int width, int height, int fps) {
+  void setVideoMuteImage(Uint8List? bgra, int width, int height, int fps) {
+    if (bgra == null) {
+      _bindings.setVideoMuteImage(_handle, ffi.nullptr, fps);
+      return;
+    }
     final buffer = calloc<ffi.Uint8>(bgra.length);
     final image = calloc<trtc_image_buffer_t>();
     try {
@@ -429,7 +442,9 @@ class TRTCCloudNative {
 
   void setWatermark(String imagePath, TRTCVideoStreamType streamType,
       double x, double y, double width) {
-    final srcPtr = imagePath.toNativeUtf8().cast<ffi.Char>();
+    final srcPtr = imagePath.isEmpty
+        ? ffi.nullptr
+        : imagePath.toNativeUtf8().cast<ffi.Char>();
     try {
       _bindings.setWaterMark(
         _handle,
@@ -444,7 +459,9 @@ class TRTCCloudNative {
         true,
       );
     } finally {
-      calloc.free(srcPtr);
+      if (srcPtr != ffi.nullptr) {
+        calloc.free(srcPtr);
+      }
     }
   }
 

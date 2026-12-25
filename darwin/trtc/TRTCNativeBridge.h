@@ -13,27 +13,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// Bridging layer that forwards video rendering and texture requests to the native TRTC SDK.
 @interface TRTCNativeBridge : NSObject
 
-+ (BOOL)bindVideoStreamToRenderer:(int64_t)viewId
-                         instance:(uintptr_t)instance
-                           userId:(NSString* _Nullable)userId
-                       streamType:(int32_t)streamType
-                   frameAvailable:(void (^)(void))frameAvailable;
++ (BOOL)createVideoRenderer:(int64_t)viewId
+             frameAvailable:(void (^)(void))frameAvailable
+         renderEventHandler:
+             (void (^_Nullable)(int64_t viewId, int32_t width, int32_t height, int32_t fillMode))
+                 renderEventHandler;
 
-+ (void)unbindVideoStreamWithRenderer:(uintptr_t)instance
-                               userId:(NSString* _Nullable)userId
-                           streamType:(int32_t)streamType;
-
-+ (void)setFillMode:(uintptr_t)instance
-             userId:(NSString* _Nullable)userId
-         streamType:(int32_t)streamType
-           fillMode:(int32_t)fillMode;
-
-+ (void)destroyTexture:(int64_t)viewId;
++ (void)destroyVideoRenderer:(int64_t)viewId;
 
 + (CVPixelBufferRef _Nullable)copyPixelBufferByViewId:(int64_t)viewId;
-
-+ (void)setRenderEventHandler:
-    (void (^_Nullable)(int64_t viewId, int32_t width, int32_t height, int32_t fillMode))handler;
 
 @end
 

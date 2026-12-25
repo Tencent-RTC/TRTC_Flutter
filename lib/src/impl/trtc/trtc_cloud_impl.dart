@@ -81,7 +81,7 @@ class TRTCCloudImpl implements TRTCCloud {
   TXAITranscriberManagerImpl? _aiTranscriberManager;
   TRTCVideoStreamType? _screenCaptureStreamType;
 
-  static void _registerMethodChannelHandler() {
+  static Future<void> _registerMethodChannelHandler() async {
     if (_isMethodChannelHandlerRegistered) return;
     _isMethodChannelHandlerRegistered = true;
     try {
@@ -92,6 +92,7 @@ class TRTCCloudImpl implements TRTCCloud {
         }
         return null;
       });
+      await _mainMethodChannel.invokeMethod('initialize');
     } catch (error) {
       TRTCLog(
         'TRTCCloudImpl',
@@ -102,7 +103,7 @@ class TRTCCloudImpl implements TRTCCloud {
   }
 
   static Future<TRTCCloudImpl> sharedInstance() async {
-    _registerMethodChannelHandler();
+    await _registerMethodChannelHandler();
     if (_trtcCloud == null) {
       _trtcCloud = TRTCCloudImpl._(TRTCCloudNative.createMainInstance());
       // One-shot diagnostic: warn if the loaded native library is missing
@@ -438,6 +439,10 @@ class TRTCCloudImpl implements TRTCCloud {
 
   @override
   void setVideoMuteImage(String imagePath, int fps) {
+    if (imagePath.isEmpty) {
+      _native.setVideoMuteImage(null, 0, 0, fps);
+      return;
+    }
     final file = File(imagePath);
     if (!file.existsSync()) {
       _notifyError(_nativeErrInvalidParameter,
@@ -726,29 +731,22 @@ class TRTCCloudImpl implements TRTCCloud {
       TRTCVideoStreamType streamType = TRTCVideoStreamType.big}) {
     if (!useTextureRender || !TRTCCloudVideoViewState.containsViewId(viewId)) return;
     final cloudHandle = nativeTrtcCloud;
-    _mainMethodChannel.invokeMethod<bool>('trtcPlugin.bindVideoStream', {
-      'trtcCloud': cloudHandle,
-      'userId': userId,
-      'streamType': streamType.value(),
-      'textureId': viewId,
-    }).then((result) {
-      if (result == true) {
+    try {
+      final result = _native.bindVideoStream(viewId, userId, streamType.value());
+      if (result) {
         TRTCImageEncoder.instance.bindView(cloudHandle, viewId,
             userId: userId, streamType: streamType);
-        return;
+      } else {
+        TRTCImageEncoder.instance.removeView(cloudHandle, viewId,
+            userId: userId, streamType: streamType);
+        TRTCLog(_tag, 'bindVideoStream fail, viewId: $viewId',
+            level: TRTCCloudNative.logLevelError);
       }
+    } catch (error) {
       TRTCImageEncoder.instance.removeView(cloudHandle, viewId,
           userId: userId, streamType: streamType);
-      TRTCLog(
-        _tag,
-        'bindVideoStream fail, viewId: $viewId',
-        level: TRTCCloudNative.logLevelError,
-      );
-    }).catchError((Object e) {
-      TRTCImageEncoder.instance.removeView(cloudHandle, viewId,
-          userId: userId, streamType: streamType);
-      TRTCLog(_tag, "bindVideoStream fail, viewId: $viewId error: $e");
-    });
+      TRTCLog(_tag, 'bindVideoStream fail, viewId: $viewId error: $error');
+    }
   }
 
   void unbindVideoStream(
@@ -758,25 +756,20 @@ class TRTCCloudImpl implements TRTCCloud {
     TRTCImageEncoder.instance
         .unbindView(nativeTrtcCloud,
         userId: userId, streamType: streamType);
-    _mainMethodChannel.invokeMethod('trtcPlugin.unbindVideoStream', {
-      'trtcCloud': nativeTrtcCloud,
-      'userId': userId,
-      'streamType': streamType.value(),
-    }).catchError((Object e) {
-      TRTCLog(_tag, "unbindVideoStream fail, userId: $userId error: $e");
-    });
+    try {
+      _native.unbindVideoStream(userId, streamType.value());
+    } catch (error) {
+      TRTCLog(_tag, 'unbindVideoStream fail, userId: $userId error: $error');
+    }
   }
 
   void _setRenderFillMode(TRTCVideoFillMode fillMode,
       {String? userId,
       TRTCVideoStreamType streamType = TRTCVideoStreamType.big}) {
     if (!useTextureRender) return;
-    _mainMethodChannel.invokeMethod('trtcPlugin.setFillMode', {
-      'trtcCloud': nativeTrtcCloud,
-      'userId': userId,
-      'streamType': streamType.value(),
-      'fillMode': fillMode.value(),
-    }).catchError((Object _) => null);
+    try {
+      _native.setVideoRenderFillMode(userId, streamType.value(), fillMode.value());
+    } catch (_) {}
   }
 
   @override

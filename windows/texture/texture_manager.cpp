@@ -3,7 +3,10 @@
 
 #include "texture_manager.h"
 
+#include <string>
 #include <utility>
+
+#include "../../lib/native/common/log.h"
 
 namespace liteav {
 namespace trtc {
@@ -37,12 +40,17 @@ int64_t TextureManager::CreateTexture(TextureSurfaceProvider provider) {
 
   const int64_t texture_id =
       FlutterDesktopTextureRegistrarRegisterExternalTexture(registrar_, &info);
-  if (texture_id < 0)
+  if (texture_id < 0) {
+    TRTCLog("TextureManager", "create texture failed, textureId: " + std::to_string(texture_id),
+            log_error);
     return kInvalidTextureId;
+  }
 
   entry->texture_id = texture_id;
   std::lock_guard<std::mutex> lock(mutex_);
   entries_[texture_id] = std::move(entry);
+  TRTCLog("TextureManager", "create texture success, textureId: " + std::to_string(texture_id) +
+                                ", entryCount: " + std::to_string(entries_.size()));
   return texture_id;
 }
 
@@ -61,10 +69,16 @@ void TextureManager::DestroyTexture(int64_t texture_id) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = entries_.find(texture_id);
-    if (it == entries_.end())
+    if (it == entries_.end()) {
+      TRTCLog("TextureManager",
+              "destroy texture ignored, not found, textureId: " + std::to_string(texture_id) +
+                  ", entryCount: " + std::to_string(entries_.size()));
       return;
+    }
     entry = std::move(it->second);
     entries_.erase(it);
+    TRTCLog("TextureManager", "destroy texture, textureId: " + std::to_string(texture_id) +
+                                  ", entryCount: " + std::to_string(entries_.size()));
   }
   UnregisterTexture(texture_id, entry.release());
 }
@@ -75,6 +89,7 @@ void TextureManager::Release() {
     std::lock_guard<std::mutex> lock(mutex_);
     pending.swap(entries_);
   }
+  TRTCLog("TextureManager", "release textures, entryCount: " + std::to_string(pending.size()));
   for (auto& kv : pending) {
     UnregisterTexture(kv.first, kv.second.release());
   }

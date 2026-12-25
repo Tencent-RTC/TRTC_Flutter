@@ -11,6 +11,8 @@ import android.view.Surface;
 
 import androidx.annotation.NonNull;
 
+import com.tencent.trtcplugin.TRTCPlugin;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -83,6 +85,7 @@ public class TextureManager {
             return -1L;
         }
         entries.put(entry.id(), entry);
+        TRTCPlugin.nativeWriteLog("createTexture, textureId: " + entry.id());
         return entry.id();
     }
 
@@ -96,9 +99,13 @@ public class TextureManager {
     }
 
     public void destroyTexture(long textureId) {
+        TRTCPlugin.nativeWriteLog("destroyTexture, textureId: " + textureId);
         TextureEntryCompat entry = entries.remove(textureId);
         if (entry != null) {
             entry.release();
+        } else {
+            TRTCPlugin.nativeWriteLog(
+                    "destroyTexture ignored, texture entry not found, textureId: " + textureId);
         }
     }
 
@@ -109,6 +116,7 @@ public class TextureManager {
         }
         surfaceResetListener = null;
         for (TextureEntryCompat entry : entries.values()) {
+            TRTCPlugin.nativeWriteLog("release texture entry, textureId: " + entry.id());
             entry.release();
         }
         entries.clear();

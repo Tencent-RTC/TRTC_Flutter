@@ -41,8 +41,6 @@ public class TRTCPlugin extends BasePlugin {
 
     private Context context;
 
-    private static volatile TRTCPlugin sInstance;
-
     public TRTCPlugin(@NonNull FlutterEventBus eventBus) {
         this.eventBus = eventBus;
     }
@@ -62,7 +60,6 @@ public class TRTCPlugin extends BasePlugin {
 
     @Override
     public void onAttachedToEngine(@NonNull FlutterPlugin.FlutterPluginBinding binding) {
-        sInstance = this;
         context = binding.getApplicationContext();
         textureManager =
                 new TextureManager(binding.getTextureRegistry(), binding.getApplicationContext());
@@ -84,32 +81,13 @@ public class TRTCPlugin extends BasePlugin {
                 break;
             }
 
-            case "trtcPlugin.bindVideoStream": {
+            case "trtcPlugin.createVideoRenderer": {
                 Number textureId = call.argument("textureId");
                 long textureIdValue = textureId == null ? -1L : textureId.longValue();
-                String userId = call.argument("userId");
-                Number streamType = call.argument("streamType");
-                int streamTypeValue = streamType == null ? 0 : streamType.intValue();
-                Number trtcCloud = call.argument("trtcCloud");
-                long trtcCloudValue = trtcCloud == null ? 0L : trtcCloud.longValue();
-
                 TextureEntryCompat entry = textureManager.getEntry(textureIdValue);
                 Surface surface = entry == null ? null : entry.getSurface();
-                boolean ok = surface != null
-                        && nativeBindVideoStream(
-                                surface, textureIdValue, userId, streamTypeValue, trtcCloudValue);
+                boolean ok = surface != null && nativeCreateVideoRenderer(surface, textureIdValue);
                 result.success(ok);
-                break;
-            }
-
-            case "trtcPlugin.unbindVideoStream": {
-                String userId = call.argument("userId");
-                Number streamType = call.argument("streamType");
-                int streamTypeValue = streamType == null ? 0 : streamType.intValue();
-                Number trtcCloud = call.argument("trtcCloud");
-                long trtcCloudValue = trtcCloud == null ? 0L : trtcCloud.longValue();
-                nativeUnbindVideoStreamWithRenderer(userId, streamTypeValue, trtcCloudValue);
-                result.success(null);
                 break;
             }
 
@@ -121,21 +99,15 @@ public class TRTCPlugin extends BasePlugin {
                             "texture entry not found for id " + textureIdValue, null);
                     break;
                 }
-                nativeUnbindVideoStreamByViewId(textureIdValue);
                 textureManager.destroyTexture(textureIdValue);
                 result.success(null);
                 break;
             }
 
-            case "trtcPlugin.setFillMode": {
-                String userId = call.argument("userId");
-                Number streamType = call.argument("streamType");
-                int streamTypeValue = streamType == null ? 0 : streamType.intValue();
-                Number trtcCloud = call.argument("trtcCloud");
-                long trtcCloudValue = trtcCloud == null ? 0L : trtcCloud.longValue();
-                Number fillMode = call.argument("fillMode");
-                int fillModeValue = fillMode == null ? 0 : fillMode.intValue();
-                nativeSetFillMode(userId, streamTypeValue, trtcCloudValue, fillModeValue);
+            case "trtcPlugin.destroyVideoRenderer": {
+                Number textureId = call.argument("textureId");
+                long textureIdValue = textureId == null ? -1L : textureId.longValue();
+                nativeRemoveVideoRenderer(textureIdValue);
                 result.success(null);
                 break;
             }
@@ -171,23 +143,20 @@ public class TRTCPlugin extends BasePlugin {
         context = null;
         if (textureManager != null) {
             for (Long textureId : textureManager.getTextureIds()) {
-                nativeUnbindVideoStreamByViewId(textureId);
+                nativeRemoveVideoRenderer(textureId);
             }
             textureManager.release();
             textureManager = null;
         }
-        if (sInstance == this) {
-            sInstance = null;
-        }
     }
 
     @SuppressWarnings("unused")
-    public static void onNativeRenderEvent(long textureId, int width, int height, int fillMode) {
-        final TRTCPlugin self = sInstance;
-        if (self == null) {
+    public static void onNativeRenderEvent(
+            TRTCPlugin plugin, long textureId, int width, int height, int fillMode) {
+        if (plugin == null) {
             return;
         }
-        self.updateTexture(textureId, width, height, fillMode);
+        plugin.updateTexture(textureId, width, height, fillMode);
 
         Map<String, Object> event = new HashMap<>();
         event.put("type", "trtcPlugin");
@@ -195,7 +164,7 @@ public class TRTCPlugin extends BasePlugin {
         event.put("width", width);
         event.put("height", height);
         event.put("fillMode", fillMode);
-        self.eventBus.post(event);
+        plugin.eventBus.post(event);
     }
 
     private void updateTexture(long textureId, int width, int height, int fillMode) {
@@ -225,16 +194,11 @@ public class TRTCPlugin extends BasePlugin {
         return dir == null ? null : dir.getAbsolutePath();
     }
 
-    private native boolean nativeBindVideoStream(
-            Surface surface, long textureId, String userId, int streamType, long trtcCloud);
+    public static native void nativeWriteLog(String message);
 
-    private native void nativeUnbindVideoStreamWithRenderer(
-            String userId, int streamType, long trtcCloud);
+    private native boolean nativeCreateVideoRenderer(Surface surface, long textureId);
 
-    private native void nativeUnbindVideoStreamByViewId(long textureId);
-
-    private native void nativeSetFillMode(
-            String userId, int streamType, long trtcCloud, int fillMode);
+    private native void nativeRemoveVideoRenderer(long textureId);
 
     private native void nativeUpdateSurface(long textureId, Surface surface);
 }

@@ -21,7 +21,19 @@ TRTC_FFI_EXPORT void TRTCEventUnbindPort(int32_t kind, void* instance, int64_t s
 TRTC_FFI_EXPORT void TRTCRegisterObserver(int64_t send_port, trtc_cloud instance);
 TRTC_FFI_EXPORT void TRTCUnRegisterObserver(trtc_cloud instance);
 TRTC_FFI_EXPORT void TRTCReleaseCloudCallback(trtc_cloud instance);
-TRTC_FFI_EXPORT void TRTCDetachInstanceTextures(trtc_cloud instance);
+TRTC_FFI_EXPORT void TRTCUnbindVideoStreams(trtc_cloud instance);
+TRTC_FFI_EXPORT int32_t TRTCBindVideoStream(trtc_cloud instance,
+                                            const char* user_id,
+                                            int stream_type,
+                                            int64_t view_id);
+TRTC_FFI_EXPORT void TRTCUnbindVideoStream(trtc_cloud instance,
+                                           const char* user_id,
+                                           int stream_type);
+TRTC_FFI_EXPORT void TRTCUnbindVideoStreamByViewId(int64_t view_id);
+TRTC_FFI_EXPORT void TRTCSetVideoRenderFillMode(trtc_cloud instance,
+                                                const char* user_id,
+                                                int stream_type,
+                                                int fill_mode);
 TRTC_FFI_EXPORT void TRTCEventOnLog(trtc_cloud instance,
                                     const char* log,
                                     int log_level,
