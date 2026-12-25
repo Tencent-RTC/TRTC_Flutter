@@ -7,6 +7,8 @@ import android.view.Surface;
 
 import androidx.annotation.NonNull;
 
+import com.tencent.trtcplugin.TRTCPlugin;
+
 import io.flutter.view.TextureRegistry;
 
 public abstract class TextureEntryCompat {
@@ -80,6 +82,7 @@ public abstract class TextureEntryCompat {
                         return;
                     }
                     released = true;
+                    TRTCPlugin.nativeWriteLog("SurfaceProducer.release, textureId: " + id());
                     producer.release();
                 }
             }
@@ -133,9 +136,12 @@ public abstract class TextureEntryCompat {
                         return;
                     }
                     released = true;
+                    TRTCPlugin.nativeWriteLog("Surface.release, textureId: " + id());
                     try {
                         surface.release();
                     } finally {
+                        TRTCPlugin.nativeWriteLog(
+                                "SurfaceTextureEntry.release, textureId: " + id());
                         entry.release();
                     }
                 }

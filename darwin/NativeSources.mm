@@ -18,3 +18,5 @@
 #include "../lib/native/event_dispatcher/trtc/trtc_event_dispatcher.cc"
 #include "../lib/native/renderer/trtc_video_renderer.cpp"
 #include "../lib/native/renderer/trtc_video_renderer_manager.cpp"
+#include "../lib/native/renderer/trtc_video_stream.cpp"
+#include "../lib/native/renderer/trtc_video_stream_manager.cpp"

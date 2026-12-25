@@ -261,6 +261,22 @@ struct TXPhoneMirrorParam {
     /// 【字段含义】视频投屏码率,单位：kbps。
     /// 【推荐取值】默认值：10000。
     uint32_t bitrateKbps = 10000;
+
+    /// 【字段含义】音频音量, 有效范围[0, 150]。
+    /// 【推荐取值】默认值：100。
+    int32_t playoutVolume = 100;
+
+    /// 【字段含义】Android 有线投屏参数，唤起 Android 端 App 时用到，用来匹配 Android 端 App
+    /// 【推荐取值】需要与 Android 端 App 配置文件中的 model 字段相同，比如 "TRTC Phone Mirror"
+    const char* androidUsbModel = nullptr;
+
+    /// 【字段含义】Android 有线投屏参数，唤起 Android 端 App 时用到，用来在弹窗中显示
+    /// 【推荐取值】推荐填写 PC 端 App 的描述，比如 "TRTC Demo"
+    const char* androidUsbDescription = nullptr;
+
+    /// 【字段含义】Android 有线投屏参数，唤起 Android 端 App 时用到，用来在弹窗中显示
+    /// 【推荐取值】推荐填写 Android 端 App 的下载地址，比如 "http://trtc.io"
+    const char* androidUsbUri = nullptr;
 };
 
 /**

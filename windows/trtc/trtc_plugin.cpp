@@ -29,8 +29,6 @@ bool GetAngleAdapterLuid(LUID* out_luid);
 
 namespace {
 
-TRTCPlugin* g_instance = nullptr;
-
 // Anchors the TRTC SDK on the same adapter ANGLE uses (P1-9): the legacy
 // DXGI shared handle handed to the engine is only openable when the SDK frame
 // texture lives on ANGLE's adapter. Done once at plugin attach:
@@ -158,7 +156,6 @@ std::string TRTCPlugin::GetPluginName() {
 }
 
 void TRTCPlugin::OnAttachedToEngine(flutter::BinaryMessenger*) {
-  g_instance = this;
   SetPreferredAdapterLuidOnce();
 }
 
@@ -169,20 +166,22 @@ void TRTCPlugin::OnDetachedFromEngine() {
     if (auto* win = static_cast<TRTCVideoRendererWindows*>(renderer.get())) {
       win->SetTextureContext(nullptr, 0);
     }
+    renderer->SetRenderEventCallback(nullptr);
   }
   if (texture_manager_) {
     texture_manager_->Release();
   }
   texture_registrar_ = nullptr;
   event_bus_ = nullptr;
-  if (g_instance == this) {
-    g_instance = nullptr;
-  }
 }
 
-void TRTCPlugin::OnNativeRenderEvent(int64_t view_id, int width, int height, int fill_mode) {
-  TRTCPlugin* self = g_instance;
-  if (self == nullptr || self->event_bus_ == nullptr)
+void TRTCPlugin::OnNativeRenderEvent(void* plugin_instance,
+                                     int64_t view_id,
+                                     int width,
+                                     int height,
+                                     int fill_mode) {
+  TRTCPlugin* plugin = static_cast<TRTCPlugin*>(plugin_instance);
+  if (plugin == nullptr || plugin->event_bus_ == nullptr)
     return;
   flutter::EncodableMap event;
   event[flutter::EncodableValue("type")] = flutter::EncodableValue(std::string("trtcPlugin"));
@@ -190,7 +189,7 @@ void TRTCPlugin::OnNativeRenderEvent(int64_t view_id, int width, int height, int
   event[flutter::EncodableValue("width")] = flutter::EncodableValue(width);
   event[flutter::EncodableValue("height")] = flutter::EncodableValue(height);
   event[flutter::EncodableValue("fillMode")] = flutter::EncodableValue(fill_mode);
-  self->event_bus_->Post(std::move(event));
+  plugin->event_bus_->Post(std::move(event));
 }
 
 void TRTCPlugin::HandleMethod(
@@ -215,12 +214,8 @@ void TRTCPlugin::HandleMethod(
     return;
   }
 
-  if (method == "trtcPlugin.bindVideoStream") {
+  if (method == "trtcPlugin.createVideoRenderer") {
     const int64_t texture_id = GetInt64Arg(args, "textureId");
-    const std::string user_id = GetStringArg(args, "userId");
-    const int64_t stream_type = GetInt64Arg(args, "streamType");
-    const int64_t trtc_cloud_address = GetInt64Arg(args, "trtcCloud");
-
     if (texture_id <= 0) {
       result->Success(flutter::EncodableValue(false));
       return;
@@ -233,45 +228,22 @@ void TRTCPlugin::HandleMethod(
       return;
     }
     video_renderer->SetTextureContext(texture_registrar_, texture_id);
-    video_renderer->SetRenderEventCallback(&TRTCPlugin::OnNativeRenderEvent);
-
-    trtc_cloud instance = reinterpret_cast<trtc_cloud>(static_cast<uintptr_t>(trtc_cloud_address));
-    const bool ok = TRTCVideoRendererManager::GetInstance().BindVideoStreamToRenderer(
-        instance, user_id, static_cast<int>(stream_type), video_renderer);
-    result->Success(flutter::EncodableValue(ok));
-    return;
-  }
-
-  if (method == "trtcPlugin.unbindVideoStream") {
-    const std::string user_id = GetStringArg(args, "userId");
-    const int64_t stream_type = GetInt64Arg(args, "streamType");
-    const int64_t trtc_cloud_address = GetInt64Arg(args, "trtcCloud");
-    TRTCVideoRendererManager::GetInstance().UnbindVideoStreamWithRenderer(
-        reinterpret_cast<trtc_cloud>(static_cast<uintptr_t>(trtc_cloud_address)), user_id,
-        static_cast<int>(stream_type));
-    result->Success(flutter::EncodableValue());
+    video_renderer->SetRenderEventCallback(this, &TRTCPlugin::OnNativeRenderEvent);
+    TRTCVideoRendererManager::GetInstance().RegisterVideoRenderer(texture_id, video_renderer);
+    result->Success(flutter::EncodableValue(true));
     return;
   }
 
   if (method == "trtcPlugin.destroyTexture") {
     const int64_t texture_id = GetInt64Arg(args, "textureId");
-    TRTCVideoRendererManager::GetInstance().UnbindVideoStreamWithRenderer(texture_id);
     texture_manager_->DestroyTexture(texture_id);
     result->Success(flutter::EncodableValue());
     return;
   }
 
-  if (method == "trtcPlugin.setFillMode") {
-    const std::string user_id = GetStringArg(args, "userId");
-    const int64_t stream_type = GetInt64Arg(args, "streamType");
-    const int64_t trtc_cloud_address = GetInt64Arg(args, "trtcCloud");
-    const int64_t fill_mode = GetInt64Arg(args, "fillMode");
-    auto video_renderer = TRTCVideoRendererManager::GetInstance().GetVideoRendererByRenderKey(
-        reinterpret_cast<trtc_cloud>(static_cast<uintptr_t>(trtc_cloud_address)), user_id,
-        static_cast<int>(stream_type));
-    if (video_renderer) {
-      video_renderer->SetFillMode(static_cast<int>(fill_mode));
-    }
+  if (method == "trtcPlugin.destroyVideoRenderer") {
+    const int64_t texture_id = GetInt64Arg(args, "textureId");
+    TRTCVideoRendererManager::GetInstance().RemoveVideoRenderer(texture_id);
     result->Success(flutter::EncodableValue());
     return;
   }

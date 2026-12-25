@@ -36,7 +36,11 @@ class TRTCPlugin : public BasePlugin {
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) override;
 
  private:
-  static void OnNativeRenderEvent(int64_t view_id, int width, int height, int fill_mode);
+  static void OnNativeRenderEvent(void* plugin_instance,
+                                  int64_t view_id,
+                                  int width,
+                                  int height,
+                                  int fill_mode);
 
   FlutterDesktopTextureRegistrarRef texture_registrar_ = nullptr;
   FlutterEventBus* event_bus_ = nullptr;

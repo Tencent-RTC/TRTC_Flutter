@@ -16,3 +16,4 @@ export 'src/api/tx_device_manager.dart'
     if (dart.library.js_interop) 'package:tencent_rtc_sdk_web/tx_device_manager.dart';
 export 'src/api/tx_audio_effect_manager.dart'
     if (dart.library.js_interop) 'package:tencent_rtc_sdk_web/tx_audio_effect_manager.dart';
+export 'src/api/tx_liteav_code.dart';

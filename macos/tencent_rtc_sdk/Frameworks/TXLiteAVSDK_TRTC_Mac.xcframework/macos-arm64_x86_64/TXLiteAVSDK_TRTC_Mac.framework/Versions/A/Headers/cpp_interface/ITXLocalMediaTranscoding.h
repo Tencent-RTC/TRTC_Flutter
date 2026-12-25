@@ -263,6 +263,22 @@ struct TXPhoneMirrorParam {
     /// `Description:` the video encode bitrate of phone mirror sender.
     ///`Value:`Default: 10000.
     uint32_t bitrateKbps = 10000;
+
+    /// `Description:` Audio volume, valid range: [0, 150].
+    ///`Value:`Default: 100.
+    int32_t playoutVolume = 100;
+
+    /// `Description:` Android USB mirroring parameter, used to match the Android app when launching it.
+    ///`Value:`Should be the same as the "model" field in the Android app configuration file, for example, "TRTC Phone Mirror".
+    const char* androidUsbModel = nullptr;
+
+    /// `Description:` Android USB mirroring parameter, displayed in the pop-up dialog when launching the Android app.
+    ///`Value:`Recommended to fill in the description of the PC app, for example, "TRTC Demo".
+    const char* androidUsbDescription = nullptr;
+
+    /// `Description:` Android USB mirroring parameter, used in the pop-up dialog when launching the Android app.
+    ///`Value:`Recommended to fill in the download URL of the Android app, for example, "http://trtc.io".
+    const char* androidUsbUri = nullptr;
 };
 
 /**

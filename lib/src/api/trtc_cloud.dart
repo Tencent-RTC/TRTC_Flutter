@@ -981,7 +981,7 @@ abstract class TRTCCloud {
   ///    substream in the same room at any time.
   /// 4. When there is already a user in the room using the substream for
   ///    screen sharing, calling this API will return the
-  ///    [TRTCCloudListener.onError] (ERR_SERVER_CENTER_ANOTHER_USER_PUSH_SUB_VIDEO) callback.
+  ///    [TRTCCloudListener.onError] (`TXLiteAVError.errScreenShraeOccupiedByOther`) callback.
   void startScreenCapture(
       int? viewId, TRTCVideoStreamType streamType, TRTCVideoEncParam encParam);
 

@@ -13,7 +13,11 @@ class TRTCObserverFFIBindings {
     'TRTCRegisterObserver',
     'TRTCUnRegisterObserver',
     'TRTCReleaseCloudCallback',
-    'TRTCDetachInstanceTextures',
+    'TRTCUnbindVideoStreams',
+    'TRTCBindVideoStream',
+    'TRTCUnbindVideoStream',
+    'TRTCUnbindVideoStreamByViewId',
+    'TRTCSetVideoRenderFillMode',
     'TRTCEventBindPort',
     'TRTCEventUnbindPort',
     'TRTCCreateMusicPlayObserver',
@@ -45,8 +49,21 @@ class TRTCObserverFFIBindings {
         void Function(trtc_cloud)>('TRTCUnRegisterObserver');
   late final void Function(trtc_cloud) _releaseCloudCallback = _lib.lookupFunction<ffi.Void Function(trtc_cloud),
         void Function(trtc_cloud)>('TRTCReleaseCloudCallback');
-  late final void Function(trtc_cloud) _detachInstanceTextures = _lib.lookupFunction<ffi.Void Function(trtc_cloud),
-        void Function(trtc_cloud)>('TRTCDetachInstanceTextures');
+  late final void Function(trtc_cloud) _unbindVideoStreams = _lib.lookupFunction<ffi.Void Function(trtc_cloud),
+        void Function(trtc_cloud)>('TRTCUnbindVideoStreams');
+  late final int Function(trtc_cloud, ffi.Pointer<ffi.Char>, int, int) _bindVideoStream =
+      _lib.lookupFunction<ffi.Int32 Function(trtc_cloud, ffi.Pointer<ffi.Char>, ffi.Int, ffi.Int64),
+          int Function(trtc_cloud, ffi.Pointer<ffi.Char>, int, int)>('TRTCBindVideoStream');
+  late final void Function(trtc_cloud, ffi.Pointer<ffi.Char>, int) _unbindVideoStream =
+      _lib.lookupFunction<ffi.Void Function(trtc_cloud, ffi.Pointer<ffi.Char>, ffi.Int),
+          void Function(trtc_cloud, ffi.Pointer<ffi.Char>, int)>('TRTCUnbindVideoStream');
+  late final void Function(int) _unbindVideoStreamByViewId =
+      _lib.lookupFunction<ffi.Void Function(ffi.Int64), void Function(int)>(
+          'TRTCUnbindVideoStreamByViewId');
+  late final void Function(trtc_cloud, ffi.Pointer<ffi.Char>, int, int) _setVideoRenderFillMode =
+      _lib.lookupFunction<ffi.Void Function(trtc_cloud, ffi.Pointer<ffi.Char>, ffi.Int, ffi.Int),
+          void Function(trtc_cloud, ffi.Pointer<ffi.Char>, int, int)>(
+              'TRTCSetVideoRenderFillMode');
   late final void Function(int, ffi.Pointer<ffi.Void>, int) _bindEventPort = _lib.lookupFunction<
         ffi.Void Function(ffi.Int32, ffi.Pointer<ffi.Void>, ffi.Int64),
         void Function(int, ffi.Pointer<ffi.Void>, int)>('TRTCEventBindPort');
@@ -82,8 +99,20 @@ class TRTCObserverFFIBindings {
   void releaseCloudCallback(trtc_cloud instance) =>
       _releaseCloudCallback(instance);
 
-  void detachInstanceTextures(trtc_cloud instance) =>
-      _detachInstanceTextures(instance);
+  void unbindVideoStreams(trtc_cloud instance) =>
+      _unbindVideoStreams(instance);
+
+  int bindVideoStream(trtc_cloud instance, ffi.Pointer<ffi.Char> userId, int streamType, int viewId) =>
+      _bindVideoStream(instance, userId, streamType, viewId);
+
+  void unbindVideoStream(trtc_cloud instance, ffi.Pointer<ffi.Char> userId, int streamType) =>
+      _unbindVideoStream(instance, userId, streamType);
+
+  void unbindVideoStreamByViewId(int viewId) => _unbindVideoStreamByViewId(viewId);
+
+  void setVideoRenderFillMode(
+          trtc_cloud instance, ffi.Pointer<ffi.Char> userId, int streamType, int fillMode) =>
+      _setVideoRenderFillMode(instance, userId, streamType, fillMode);
 
   void bindEventPort(int kind, ffi.Pointer<ffi.Void> instance, int sendPort) =>
       _bindEventPort(kind, instance, sendPort);

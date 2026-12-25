@@ -308,7 +308,7 @@ class VideoCallState extends ChangeNotifier {
 
 class RemoteUserState {
   final String userId;
-  int viewId = 0;
+  int? viewId;
   bool isCameraMuted;
   bool isMicrophoneMuted;
   int? videoWidth;

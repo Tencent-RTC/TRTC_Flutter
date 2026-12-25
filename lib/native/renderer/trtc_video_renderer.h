@@ -7,18 +7,40 @@
 #include <stdint.h>
 #include <mutex>
 #include <string>
-#include <string_view>
 #include <vector>
 #include "../sdk/trtc_cloud_callback.h"
 #include "../sdk/trtc_cloud_type.h"
 
 #ifdef __cplusplus
-typedef void (*TRTCRenderEventCallback)(int64_t view_id, int width, int height, int fill_mode);
-static const std::string_view kDeviceCameraTestUserId = "trtcDeviceCameraTest";
+typedef void (
+    *TRTCRenderEventCallback)(void* plugin, int64_t view_id, int width, int height, int fill_mode);
+typedef void (*ReleasePluginGlobalRefCallback)(void* plugin);
+constexpr char kDeviceCameraTestUserId[] = "trtcDeviceCameraTest";
+
+// Mirrored from sdk/api/trtc/cpp/TRTCTypeDef.h. Apple NS_ENUM headers use a
+// different numbering, so these values must remain in a C++ namespace.
+namespace trtc_video_consts {
+enum TRTCVideoPixelFormat {
+  TRTCVideoPixelFormat_Unknown = 0,
+  TRTCVideoPixelFormat_I420 = 1,
+  TRTCVideoPixelFormat_Texture_2D = 2,
+  TRTCVideoPixelFormat_BGRA32 = 3,
+  TRTCVideoPixelFormat_NV21 = 4,
+  TRTCVideoPixelFormat_RGBA32 = 5,
+};
+
+enum TRTCVideoBufferType {
+  TRTCVideoBufferType_Unknown = 0,
+  TRTCVideoBufferType_Buffer = 1,
+  TRTCVideoBufferType_Texture = 3,
+  TRTCVideoBufferType_TextureD3D11 = 4,
+  TRTCVideoBufferType_PixelBuffer = 5,
+};
+}  // namespace trtc_video_consts
 
 class TRTCVideoRenderer {
  public:
-  explicit TRTCVideoRenderer(int64_t view_id) { view_id_ = view_id; }
+  explicit TRTCVideoRenderer(int64_t view_id);
   virtual ~TRTCVideoRenderer();
 
   TRTCVideoRenderer(const TRTCVideoRenderer&) = delete;
@@ -26,17 +48,15 @@ class TRTCVideoRenderer {
   TRTCVideoRenderer(TRTCVideoRenderer&&) = delete;
   TRTCVideoRenderer& operator=(TRTCVideoRenderer&&) = delete;
 
-  bool BindVideoStream(trtc_cloud trtc_instance, const std::string& user_id, int stream_type);
-  void UnbindVideoStream();
   void RenderVideoFrame(const trtc_video_frame_t* frame);
 
   void SetFillMode(int fill_mode);
-  void SetRenderEventCallback(TRTCRenderEventCallback callback);
+  void SetRenderEventCallback(
+      void* plugin = nullptr,
+      TRTCRenderEventCallback callback = nullptr,
+      ReleasePluginGlobalRefCallback plugin_global_ref_release_callback = nullptr);
   virtual void SetRenderWindow(void*) {}
 
-  trtc_cloud GetTRTCCloud() const { return trtc_instance_; }
-  const std::string& GetUserId() const { return user_id_; }
-  int GetStreamType() const { return stream_type_; }
   int64_t GetViewId() const { return view_id_; }
 
  protected:
@@ -50,16 +70,14 @@ class TRTCVideoRenderer {
   void ReportSizeIfChanged(int width, int height);
   void EmitRenderEvent();
 
-  int stream_type_ = 0;
   int last_width_ = 0;
   int last_height_ = 0;
   int fill_mode_ = 0;
   int64_t view_id_ = -1;
-  std::string user_id_;
   std::vector<uint8_t> bgra_scratch_;
-  trtc_cloud trtc_instance_ = nullptr;
-  trtc_video_render_callback video_render_callback_ = nullptr;
   TRTCRenderEventCallback render_event_callback_ = nullptr;
+  void* trtc_plugin_ = nullptr;
+  ReleasePluginGlobalRefCallback plugin_global_ref_release_callback_ = nullptr;
   std::mutex renderer_mutex_;
 };
 

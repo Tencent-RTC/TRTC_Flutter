@@ -10,6 +10,7 @@ import 'package:tencent_rtc_sdk/src/api/trtc_cloud_def.dart';
 import 'package:tencent_rtc_sdk/src/api/trtc_cloud_video_view.dart';
 import 'package:tencent_rtc_sdk/src/impl/flutter_event_bus.dart';
 import 'package:tencent_rtc_sdk/src/impl/trtc/trtc_cloud_impl.dart';
+import 'package:tencent_rtc_sdk/src/bindings/trtc/trtc_observer_ffi.dart';
 
 class TRTCRenderTextureHandle {
   const TRTCRenderTextureHandle({
@@ -21,7 +22,9 @@ class TRTCRenderTextureHandle {
   final int viewId;
 }
 
-const MethodChannel _methodChannel = MethodChannel('trtc_flutter_sdk/main_method_channel');
+const MethodChannel _methodChannel = MethodChannel(
+  'trtc_flutter_sdk/main_method_channel',
+);
 
 class TRTCCloudVideoViewState extends State<TRTCCloudVideoView> {
   static final Set<int> _viewIds = {};
@@ -49,7 +52,6 @@ class TRTCCloudVideoViewState extends State<TRTCCloudVideoView> {
     return TRTCRenderPlatformView(onViewCreated: widget.onViewCreated);
   }
 }
-
 
 class TRTCRenderPlatformView extends StatefulWidget {
   const TRTCRenderPlatformView({super.key, this.onViewCreated});
@@ -107,10 +109,9 @@ class _TRTCRenderPlatformViewState extends State<TRTCRenderPlatformView> {
   }
 
   void _releasePlatformViewHandle(int handle) {
-    _methodChannel.invokeMethod(
-      'platformView.releasePlatformViewHandle',
-      {'handle': handle},
-    );
+    _methodChannel.invokeMethod('platformView.releasePlatformViewHandle', {
+      'handle': handle,
+    });
   }
 
   @override
@@ -185,8 +186,9 @@ class _TRTCRenderTextureState extends State<TRTCRenderTexture> {
   }
 
   Future<TRTCRenderTextureHandle?> _createTexture() async {
-    final result =
-        await _methodChannel.invokeMethod<Map>('trtcPlugin.createTexture');
+    final result = await _methodChannel.invokeMethod<Map>(
+      'trtcPlugin.createTexture',
+    );
     if (result == null) return null;
     final textureId = result['textureId'];
     if (textureId is! int) return null;
@@ -196,14 +198,31 @@ class _TRTCRenderTextureState extends State<TRTCRenderTexture> {
       if (surfaceId is! int) return null;
       return TRTCRenderTextureHandle(textureId: textureId, viewId: surfaceId);
     }
+    final rendererCreated = await _methodChannel.invokeMethod<bool>(
+      'trtcPlugin.createVideoRenderer',
+      {'textureId': textureId},
+    );
+    if (rendererCreated != true) {
+      await _methodChannel.invokeMethod('trtcPlugin.destroyTexture', {
+        'textureId': textureId,
+      });
+      return null;
+    }
     return TRTCRenderTextureHandle(textureId: textureId, viewId: textureId);
   }
 
   void _destroyTexture(int textureId) {
-    _methodChannel.invokeMethod(
-      'trtcPlugin.destroyTexture',
-      {'textureId': textureId},
-    ).catchError((Object _) {});
+    if (!_isOhos) {
+      TRTCObserverFFIBindings.instance.unbindVideoStreamByViewId(textureId);
+      _methodChannel
+          .invokeMethod('trtcPlugin.destroyVideoRenderer', {
+            'textureId': textureId,
+          })
+          .catchError((Object _) {});
+    }
+    _methodChannel
+        .invokeMethod('trtcPlugin.destroyTexture', {'textureId': textureId})
+        .catchError((Object _) {});
   }
 
   BoxFit _fillModeToBoxFit(TRTCVideoFillMode mode) {
@@ -221,7 +240,8 @@ class _TRTCRenderTextureState extends State<TRTCRenderTexture> {
     if (_viewId == null) return;
     _eventSub = FlutterEventBus.instance
         .on<Map<String, dynamic>>(
-            (raw) => raw['type'] == 'trtcPlugin' ? raw : null)
+          (raw) => raw['type'] == 'trtcPlugin' ? raw : null,
+        )
         .listen(_onRenderEvent, onError: (Object _) {});
   }
 
@@ -339,11 +359,13 @@ class _TRTCRenderTextureState extends State<TRTCRenderTexture> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final tid = _textureId;
       if (mounted && tid != null) {
-        _methodChannel.invokeMethod('trtcPlugin.setRenderSize', {
-          'textureId': tid,
-          'width': width,
-          'height': height,
-        }).catchError((Object _) {});
+        _methodChannel
+            .invokeMethod('trtcPlugin.setRenderSize', {
+              'textureId': tid,
+              'width': width,
+              'height': height,
+            })
+            .catchError((Object _) {});
       }
     });
   }

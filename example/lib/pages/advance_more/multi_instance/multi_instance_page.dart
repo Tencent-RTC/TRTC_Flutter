@@ -282,8 +282,10 @@ class _MultiInstancePageState extends State<MultiInstancePage> {
   Widget _buildVideoRow(bool isMain, List<RemoteUser> remoteUsers) {
     final l10n = AppLocalizations.of(context)!;
     final suffix = isMain ? '(M)' : '(S)';
+    final prefix = isMain ? 'main' : 'sub';
     final tiles = <Widget>[
       _videoTile(
+        key: ValueKey('${prefix}_local'),
         label: '${l10n.localPreview} $suffix',
         muted: false,
         onViewCreated: (id) => isMain
@@ -292,6 +294,7 @@ class _MultiInstancePageState extends State<MultiInstancePage> {
       ),
       ...remoteUsers.map(
         (user) => _videoTile(
+          key: ValueKey('${prefix}_remote_${user.userId}'),
           label: user.userId,
           muted: user.videoMuted,
           onViewCreated: (id) => isMain
@@ -311,11 +314,13 @@ class _MultiInstancePageState extends State<MultiInstancePage> {
   }
 
   Widget _videoTile({
+    Key? key,
     required String label,
     required bool muted,
     required ValueChanged<int> onViewCreated,
   }) {
     return Container(
+      key: key,
       width: 120,
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(

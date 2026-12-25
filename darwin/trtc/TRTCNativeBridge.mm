@@ -25,20 +25,18 @@ static void TRTCReleaseBlockContext(void* context) {
   }
 }
 
-static void (^g_render_event_handler)(int64_t, int32_t, int32_t, int32_t) = nil;
-
-static void TRTCRenderEventBridge(int64_t view_id, int width, int height, int fill_mode) {
-  void (^handler)(int64_t, int32_t, int32_t, int32_t) = g_render_event_handler;
+static void TRTCRenderEventBridge(
+    void* handler_block, int64_t view_id, int width, int height, int fill_mode) {
+  void (^handler)(int64_t, int32_t, int32_t, int32_t) =
+      (__bridge void (^)(int64_t, int32_t, int32_t, int32_t))handler_block;
   if (handler) {
     handler(view_id, (int32_t)width, (int32_t)height, (int32_t)fill_mode);
   }
 }
 
-+ (BOOL)bindVideoStreamToRenderer:(int64_t)viewId
-                         instance:(uintptr_t)instance
-                           userId:(NSString* _Nullable)userId
-                       streamType:(int32_t)streamType
-                   frameAvailable:(void (^)(void))frameAvailable {
++ (BOOL)createVideoRenderer:(int64_t)viewId
+             frameAvailable:(void (^)(void))frameAvailable
+         renderEventHandler:(void (^)(int64_t, int32_t, int32_t, int32_t))renderEventHandler {
   auto video_renderer = std::static_pointer_cast<AppleTRTCVideoRenderer>(
       AppleTRTCVideoRenderer::CreateVideoRenderer(viewId));
   if (!video_renderer) return NO;
@@ -46,36 +44,16 @@ static void TRTCRenderEventBridge(int64_t view_id, int width, int height, int fi
   void (^copied)(void) = [frameAvailable copy];
   video_renderer->SetFrameAvailableCallback(
       TRTCFrameAvailableBridge, (__bridge_retained void*)copied, TRTCReleaseBlockContext);
-  video_renderer->SetRenderEventCallback(&TRTCRenderEventBridge);
 
-  const bool ok = TRTCVideoRendererManager::GetInstance().BindVideoStreamToRenderer(
-      reinterpret_cast<trtc_cloud>(instance),
-      userId ? userId.UTF8String : "",
-      streamType,
-      video_renderer);
-  return ok ? YES : NO;
+  void (^copiedHandler)(int64_t, int32_t, int32_t, int32_t) = [renderEventHandler copy];
+  video_renderer->SetRenderEventCallback(
+      (__bridge_retained void*)copiedHandler, &TRTCRenderEventBridge, TRTCReleaseBlockContext);
+  TRTCVideoRendererManager::GetInstance().RegisterVideoRenderer(viewId, video_renderer);
+  return YES;
 }
 
-+ (void)unbindVideoStreamWithRenderer:(uintptr_t)instance
-                               userId:(NSString* _Nullable)userId
-                           streamType:(int32_t)streamType {
-  TRTCVideoRendererManager::GetInstance().UnbindVideoStreamWithRenderer(
-      reinterpret_cast<trtc_cloud>(instance), userId ? userId.UTF8String : "", streamType);
-}
-
-+ (void)setFillMode:(uintptr_t)instance
-             userId:(NSString* _Nullable)userId
-         streamType:(int32_t)streamType
-           fillMode:(int32_t)fillMode {
-  auto video_renderer = TRTCVideoRendererManager::GetInstance().GetVideoRendererByRenderKey(
-      reinterpret_cast<trtc_cloud>(instance), userId ? userId.UTF8String : "", streamType);
-  if (video_renderer) {
-    video_renderer->SetFillMode((int)fillMode);
-  }
-}
-
-+ (void)destroyTexture:(int64_t)viewId {
-  TRTCVideoRendererManager::GetInstance().UnbindVideoStreamWithRenderer(viewId);
++ (void)destroyVideoRenderer:(int64_t)viewId {
+  TRTCVideoRendererManager::GetInstance().RemoveVideoRenderer(viewId);
 }
 
 + (CVPixelBufferRef)copyPixelBufferByViewId:(int64_t)viewId {
@@ -84,10 +62,6 @@ static void TRTCRenderEventBridge(int64_t view_id, int width, int height, int fi
   CVPixelBufferRef pb =
       std::static_pointer_cast<AppleTRTCVideoRenderer>(video_renderer)->CopyPixelBuffer();
   return pb;
-}
-
-+ (void)setRenderEventHandler:(void (^)(int64_t, int32_t, int32_t, int32_t))handler {
-  g_render_event_handler = [handler copy];
 }
 
 @end

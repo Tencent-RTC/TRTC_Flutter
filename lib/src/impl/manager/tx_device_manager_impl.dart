@@ -1,7 +1,8 @@
 import 'dart:ffi' as ffi;
 
-import 'package:flutter/services.dart';
+import 'package:ffi/ffi.dart';
 import 'package:tencent_rtc_sdk/src/bindings/manager/tx_device_manager_native.dart';
+import 'package:tencent_rtc_sdk/src/bindings/trtc/trtc_observer_ffi.dart';
 import 'package:tencent_rtc_sdk/src/bindings/trtc/trtc_cloud_native.dart';
 import 'package:tencent_rtc_sdk/src/api/tx_device_manager.dart';
 
@@ -17,9 +18,6 @@ class TXDeviceManagerImpl implements TXDeviceManager {
   static const String _logTag = 'TXDeviceManagerImpl';
 
   static const String _defaultCameraTestUserId = 'trtcDeviceCameraTest';
-
-  static const MethodChannel _mainMethodChannel =
-      MethodChannel('trtc_flutter_sdk/main_method_channel');
 
   void dispose() => _native.dispose();
 
@@ -86,26 +84,30 @@ class TXDeviceManagerImpl implements TXDeviceManager {
 
   @override
   int startCameraDeviceTest(int viewId) {
-    _mainMethodChannel.invokeMethod('trtcPlugin.bindVideoStream', {
-      'trtcCloud': _trtcCloudHandle,
-      'userId': _defaultCameraTestUserId,
-      'textureId': viewId,
-    }).catchError((Object e) {
-      TRTCCloudNative.writeLog(TRTCCloudNative.logLevelInfo, 'tencent_rtc_sdk', _logTag,
-          'startCameraDeviceTest fail, viewId: $viewId error: $e');
-    });
-    return 0;
+    final userId = _defaultCameraTestUserId.toNativeUtf8().cast<ffi.Char>();
+    try {
+      final result = TRTCObserverFFIBindings.instance.bindVideoStream(
+          ffi.Pointer<ffi.Void>.fromAddress(_trtcCloudHandle), userId, 0, viewId);
+      if (result == 0) {
+        TRTCCloudNative.writeLog(TRTCCloudNative.logLevelError, 'tencent_rtc_sdk', _logTag,
+            'startCameraDeviceTest fail, viewId: $viewId');
+        return -1;
+      }
+      return 0;
+    } finally {
+      calloc.free(userId);
+    }
   }
 
   @override
   void stopCameraDeviceTest() {
-    _mainMethodChannel.invokeMethod('trtcPlugin.unbindVideoStream', {
-      'trtcCloud': _trtcCloudHandle,
-      'userId': _defaultCameraTestUserId,
-    }).catchError((Object e) {
-      TRTCCloudNative.writeLog(TRTCCloudNative.logLevelInfo,
-          'tencent_rtc_sdk', _logTag, 'stopCameraDeviceTest fail error: $e');
-    });
+    final userId = _defaultCameraTestUserId.toNativeUtf8().cast<ffi.Char>();
+    try {
+      TRTCObserverFFIBindings.instance.unbindVideoStream(
+          ffi.Pointer<ffi.Void>.fromAddress(_trtcCloudHandle), userId, 0);
+    } finally {
+      calloc.free(userId);
+    }
   }
 
   @override

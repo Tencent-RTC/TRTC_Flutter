@@ -179,6 +179,9 @@ class TRTCCloudListenerParse {
       case 'onSnapshotComplete':
         _handleOnSnapshotComplete(params);
         break;
+      case 'onExperimentalEvent':
+        _handleOnExperimentalEvent(params);
+        break;
     }
   }
 
@@ -527,6 +530,12 @@ class TRTCCloudListenerParse {
   void emitSnapshotComplete(
       String userId, String path, int errCode, String errMsg) {
     _forEachListener((l) => l.onSnapshotComplete?.call(userId, path, errCode, errMsg));
+  }
+
+  void _handleOnExperimentalEvent(Map<String, dynamic> p) {
+    final eventName = _str(p, 'eventName');
+    final params = _str(p, 'params');
+    _forEachListener((l) => l.onExperimentalEvent?.call(eventName, params));
   }
 
   int _int(Map<String, dynamic> p, String key) =>

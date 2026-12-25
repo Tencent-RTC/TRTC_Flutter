@@ -315,6 +315,12 @@ typedef void (*trtc_cloud_callback_on_snapshot_complete_handler)(trtc_cloud inst
                                                                  int pixel_format,
                                                                  const void* user_data);
 
+// 11.1
+typedef void (*trtc_cloud_callback_on_experimental_event_handler)(trtc_cloud instance,
+                                                                  const char* event_name,
+                                                                  const char* params,
+                                                                  const void* user_data);
+
 // main_handler
 trtc_c_api void trtc_cloud_set_on_error_handler(trtc_cloud instance,
                                                 trtc_cloud_callback_on_error_handler on_error,
@@ -570,6 +576,12 @@ trtc_c_api void trtc_cloud_set_on_local_record_complete_handler(
 trtc_c_api void trtc_cloud_set_on_snapshot_complete_handler(
     trtc_cloud instance,
     trtc_cloud_callback_on_snapshot_complete_handler on_snapshot_complete,
+    const void* user_data);
+
+// experimental_event_handler
+trtc_c_api void trtc_cloud_set_on_experimental_event_handler(
+    trtc_cloud instance,
+    trtc_cloud_callback_on_experimental_event_handler on_experimental_event,
     const void* user_data);
 
 trtc_c_api trtc_cloud_callback trtc_cloud_create_cloud_callback(trtc_cloud instance);

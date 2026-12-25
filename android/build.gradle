@@ -21,6 +21,11 @@ allprojects {
 
 apply plugin: "com.android.library"
 
+repositories {
+    // Local AARs are declared as (name: ..., ext: 'aar') artifacts, see dependencies below.
+    flatDir { dirs 'libs' }
+}
+
 android {
     if (project.android.hasProperty("namespace")) {
         namespace = "com.tencent.trtcplugin"
@@ -37,13 +42,6 @@ android {
         minSdk = 21
         ndk {
             abiFilters "arm64-v8a", "armeabi-v7a"
-        }
-    }
-
-    sourceSets {
-        main {
-            // 本地 native SDK 以「jar + 裸 so」形式在 libs/<abi>/目录        
-            jniLibs.srcDirs = ['libs']
         }
     }
 
@@ -71,17 +69,19 @@ android {
     }
 }
 
-// Single source of the underlying LiteAVSDK series/version; super_player follows these.
 def liteavSdkModule = "LiteAVSDK_Professional"
 def liteavSdkVersion = "13.6.0.20747"
 rootProject.ext.rtcSdkLiteavSdkModule = liteavSdkModule
 rootProject.ext.rtcSdkLiteavSdkVersion = liteavSdkVersion
 
-def useLocalLiteavSdk = !fileTree(dir: 'libs', include: ['*.aar', '*.jar']).files.isEmpty()
+def localAarNames = fileTree(dir: 'libs', include: ['*.aar']).files.collect {
+    it.name.replaceFirst(/\.aar$/, '')
+}.unique()
+def useLocalLiteavSdk = !localAarNames.isEmpty()
 
 dependencies {
     if (useLocalLiteavSdk) {
-        api fileTree(dir: 'libs', include: ['*.aar', '*.jar'])
+        localAarNames.each { name -> api(name: name, ext: 'aar') }
     } else {
         api "com.tencent.liteav:${liteavSdkModule}:${liteavSdkVersion}"
     }
